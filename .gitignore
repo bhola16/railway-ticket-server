@@ -1,21 +1,16 @@
-node_modules
-dist
-coverage
-.env
-.env.*
-!.env.example
-docs
-
-
 # Dependencies
 node_modules/
 **/node_modules/
+docs/
+dist
 
-# Build outputs
-dist/
-**/dist/
+# Next.js
 .next/
 **/.next/
+
+# Build files
+dist/
+**/dist/
 
 # Environment variables
 .env
@@ -24,18 +19,3 @@ dist/
 
 # Logs
 *.log
-npm-debug.log*
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# IDE
-.vscode/
-.idea/
-
-# TypeScript
-*.tsbuildinfo
-
-# Deployment
-.vercel/
