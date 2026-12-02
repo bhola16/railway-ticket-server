@@ -40,7 +40,8 @@ function RouteCard({ route }: { route: (typeof popularRoutes)[number] }) {
   return (
     <Link
       href={route.href}
-className="group relative block h-full min-h-[200px] overflow-hidden rounded-xl bg-muted"    >
+      className="group relative block h-full min-h-[200px] overflow-hidden rounded-xl bg-muted"
+    >
       <Image
         src={route.image}
         alt={route.title}
