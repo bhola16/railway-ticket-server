@@ -10,6 +10,10 @@ const getAllUsers = async (req: Request, res: Response): Promise<void> => {
   });
 };
 
+const getParamId = (id: string | string[]): string => {
+  return Array.isArray(id) ? id[0] : id;
+};
+
 const updateUserRole = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
   const { role } = req.body;
@@ -30,7 +34,11 @@ const updateUserRole = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const result = await userService.updateUserRole(id, role, req.user.id);
+  const result = await userService.updateUserRole(
+    getParamId(id),
+    role,
+    req.user.id,
+  );
 
   if (result === "not_found") {
     res.status(404).send({ message: "User not found." });
