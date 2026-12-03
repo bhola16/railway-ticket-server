@@ -2,6 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
 import {
   ArrowRight,
   ShieldCheck,
@@ -9,7 +10,12 @@ import {
   TicketCheck,
   CheckCircle2,
   TrainFront,
+  Minus,
+  Plus,
 } from "lucide-react"
+import { toast } from "sonner"
+
+import { getAllTrains } from "@/lib/train/train-api"
 
 const benefits = [
   {
@@ -31,21 +37,61 @@ const benefits = [
   },
 ]
 
-const stations = [
-  "Dhaka",
-  "Chattogram",
-  "Khulna",
-  "Rajshahi",
-  "Sylhet",
-  "Rangpur",
+const classes = [
+  { value: "any", label: "Any class" },
+  { value: "shovon", label: "Shovon" },
+  { value: "shovon-chair", label: "Shovon Chair" },
+  { value: "snigdha", label: "Snigdha" },
+  { value: "ac", label: "AC" },
 ]
 
+interface TrainStation {
+  origin: string
+  destination: string
+}
+
 export function HeroSection() {
+  const [trains, setTrains] = useState<TrainStation[]>([])
+  const [passengers, setPassengers] = useState(1)
+  const [stationsLoading, setStationsLoading] = useState(true)
+
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+  }).format(new Date())
+
+  const stations = useMemo(() => {
+    const uniqueStations = new Set<string>()
+
+    trains.forEach((train) => {
+      if (train.origin) uniqueStations.add(train.origin)
+      if (train.destination) uniqueStations.add(train.destination)
+    })
+
+    return Array.from(uniqueStations).sort((a, b) => a.localeCompare(b))
+  }, [trains])
+
+  useEffect(() => {
+    const loadTrains = async () => {
+      try {
+        const result = await getAllTrains()
+        setTrains(result.data || [])
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to load train stations."
+        )
+      } finally {
+        setStationsLoading(false)
+      }
+    }
+
+    loadTrains()
+  }, [])
+
   return (
     <main>
-      {/* Hero Section */}
       <section className="relative flex min-h-[680px] items-center justify-center overflow-hidden px-4 py-20 sm:px-6 lg:min-h-[740px]">
-        {/* Background Image */}
         <Image
           src="/images/Hero.png"
           alt="Scenic railway journey through green landscapes"
@@ -55,12 +101,9 @@ export function HeroSection() {
           className="object-cover object-center"
         />
 
-        {/* Background Overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
 
-        {/* Hero Content */}
         <div className="relative z-10 mx-auto w-full max-w-6xl">
-          {/* Heading */}
           <div className="mx-auto mb-12 max-w-3xl text-center">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur-md">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
@@ -113,6 +156,8 @@ export function HeroSection() {
             </div>
 
             <form action="/trains" method="GET">
+              <input type="hidden" name="passengers" value={passengers} />
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_0.8fr_0.9fr_auto] lg:items-end">
                 {/* Origin */}
                 <div>
@@ -124,10 +169,13 @@ export function HeroSection() {
                     name="origin"
                     required
                     defaultValue=""
-                    className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600"
+                    disabled={stationsLoading || stations.length === 0}
+                    className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600 disabled:opacity-60"
                   >
                     <option value="" disabled>
-                      Select origin
+                      {stationsLoading
+                        ? "Loading stations..."
+                        : "Select origin"}
                     </option>
 
                     {stations.map((station) => (
@@ -148,10 +196,13 @@ export function HeroSection() {
                     name="destination"
                     required
                     defaultValue=""
-                    className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600"
+                    disabled={stationsLoading || stations.length === 0}
+                    className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600 disabled:opacity-60"
                   >
                     <option value="" disabled>
-                      Select destination
+                      {stationsLoading
+                        ? "Loading stations..."
+                        : "Select destination"}
                     </option>
 
                     {stations.map((station) => (
@@ -172,27 +223,47 @@ export function HeroSection() {
                     type="date"
                     name="date"
                     required
-                    className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600"
+                    min={today}
+                    onClick={(event) => event.currentTarget.showPicker()}
+                    className="h-12 w-full cursor-pointer rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600"
                   />
                 </div>
 
-                {/* Passengers */}
+                {/* Passenger Counter */}
                 <div>
                   <label className="mb-2 block text-xs font-medium text-muted-foreground">
                     Passengers
                   </label>
 
-                  <select
-                    name="passengers"
-                    defaultValue="1"
-                    className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600"
-                  >
-                    {[1, 2, 3, 4].map((number) => (
-                      <option key={number} value={number}>
-                        {number} {number === 1 ? "Person" : "People"}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex h-12 items-center justify-between rounded-lg border border-border bg-background px-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPassengers((count) => Math.max(1, count - 1))
+                      }
+                      disabled={passengers <= 1}
+                      aria-label="Decrease passengers"
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-foreground transition hover:bg-muted disabled:opacity-40"
+                    >
+                      <Minus size={16} />
+                    </button>
+
+                    <span className="min-w-8 text-center text-sm font-semibold text-foreground">
+                      {passengers}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPassengers((count) => Math.min(100, count + 1))
+                      }
+                      disabled={passengers >= 100}
+                      aria-label="Increase passengers"
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-foreground transition hover:bg-muted disabled:opacity-40"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Class */}
@@ -206,18 +277,19 @@ export function HeroSection() {
                     defaultValue="any"
                     className="h-12 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none focus:border-emerald-600"
                   >
-                    <option value="any">Any class</option>
-                    <option value="shovon">Shovon</option>
-                    <option value="shovon-chair">Shovon Chair</option>
-                    <option value="snigdha">Snigdha</option>
-                    <option value="ac">AC</option>
+                    {classes.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
-                {/* Search Button */}
+                {/* Search */}
                 <button
                   type="submit"
-                  className="flex h-12 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition-all hover:bg-emerald-700 hover:shadow-lg"
+                  disabled={stationsLoading || stations.length === 0}
+                  className="flex h-12 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Search trains
                   <ArrowRight size={17} />
@@ -226,7 +298,6 @@ export function HeroSection() {
             </form>
           </div>
 
-          {/* Popular Routes Link */}
           <div className="mt-6 text-center">
             <Link
               href="/routes"

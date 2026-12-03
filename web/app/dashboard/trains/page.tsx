@@ -1,19 +1,23 @@
 "use client"
 
 import {
+  Eye,
   Loader2,
+  Mail,
   Pencil,
   Plus,
   Search,
   TrainFront,
   Trash2,
-  Mail,
+  X,
 } from "lucide-react"
-import { useCallback, useEffect, useState } from "react"
+import Image from "next/image"
+import Link from "next/link"
+import { Suspense, useCallback, useEffect, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 
 import { authClient } from "@/lib/auth-client"
-
 import {
   createTrain,
   deleteTrain,
@@ -45,14 +49,41 @@ interface Train {
   }
   capacity: number
   confirmedCount: number
-  createdBy: string
+  createdBy?: string
   operatorEmail: string
-  createdAt: string
-  updatedAt: string
+  createdAt?: string
+  updatedAt?: string
 }
 
-export default function TrainsPage() {
+function formatDateTime(value: string) {
+  if (!value) return "N/A"
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) return value
+
+  return date.toLocaleString("en-BD", {
+    timeZone: "Asia/Dhaka",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+}
+
+function TrainsManagement() {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
   const { data: session, isPending: sessionLoading } = authClient.useSession()
+
+  const currentUserEmail = session?.user?.email?.toLowerCase()
+
+  const isOperator =
+    (session?.user as { role?: string } | undefined)?.role === "operator"
 
   const [trains, setTrains] = useState<Train[]>([])
   const [loading, setLoading] = useState(true)
@@ -60,18 +91,59 @@ export default function TrainsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(searchParams.get("search") || "")
+
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTrain, setEditingTrain] = useState<Train | null>(null)
 
-  const currentUserId = session?.user?.id
-  const isOperator = session?.user?.role === "operator"
+  // Keep search input synchronized with URL parameters.
+  useEffect(() => {
+    setSearch(searchParams.get("search") || "")
+  }, [searchParams])
 
+  // Update URL whenever the search changes.
+  const handleSearchChange = (value: string) => {
+    setSearch(value)
+
+    const params = new URLSearchParams(searchParams.toString())
+
+    if (value.trim()) {
+      params.set("search", value)
+    } else {
+      params.delete("search")
+    }
+
+    const queryString = params.toString()
+
+    router.replace(queryString ? `${pathname}?${queryString}` : pathname, {
+      scroll: false,
+    })
+  }
+
+  const clearSearch = () => {
+    setSearch("")
+    router.replace(pathname, { scroll: false })
+  }
+
+  // Load only the current operator's trains.
   const loadTrains = useCallback(async () => {
+    if (!currentUserEmail) {
+      setTrains([])
+      setLoading(false)
+      return
+    }
+
     try {
       setLoading(true)
+
       const result = await getAllTrains()
-      setTrains(result.data || [])
+      const allTrains: Train[] = result.data || []
+
+      const operatorTrains = allTrains.filter(
+        (train) => train.operatorEmail?.toLowerCase() === currentUserEmail
+      )
+
+      setTrains(operatorTrains)
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to load trains."
@@ -79,11 +151,13 @@ export default function TrainsPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [currentUserEmail])
 
   useEffect(() => {
-    loadTrains()
-  }, [loadTrains])
+    if (!sessionLoading) {
+      loadTrains()
+    }
+  }, [sessionLoading, loadTrains])
 
   const openAddDialog = () => {
     setEditingTrain(null)
@@ -109,6 +183,7 @@ export default function TrainsPage() {
 
       setDialogOpen(false)
       setEditingTrain(null)
+
       await loadTrains()
     } catch (error) {
       toast.error(
@@ -138,15 +213,15 @@ export default function TrainsPage() {
     }
   }
 
-  const filteredTrains = trains.filter((train) => {
-    const query = search.toLowerCase()
+  // Filter using the search value from URL parameters.
+  const query = search.trim().toLowerCase()
 
+  const filteredTrains = trains.filter((train) => {
     return (
       train.name.toLowerCase().includes(query) ||
       train.trainNumber.toLowerCase().includes(query) ||
       train.origin.toLowerCase().includes(query) ||
-      train.destination.toLowerCase().includes(query) ||
-      train.operatorEmail?.toLowerCase().includes(query)
+      train.destination.toLowerCase().includes(query)
     )
   })
 
@@ -157,7 +232,7 @@ export default function TrainsPage() {
         <div>
           <h1 className="text-2xl font-bold">Train Management</h1>
           <p className="text-sm text-muted-foreground">
-            Browse all trains and manage the trains you operate.
+            Manage the trains created by your account.
           </p>
         </div>
 
@@ -177,7 +252,7 @@ export default function TrainsPage() {
               <TrainFront className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Total Trains</p>
+              <p className="text-sm text-muted-foreground">My Trains</p>
               <h2 className="text-2xl font-bold">{trains.length}</h2>
             </div>
           </CardContent>
@@ -199,18 +274,32 @@ export default function TrainsPage() {
       {/* Search */}
       <div className="relative max-w-md">
         <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
         <Input
-          placeholder="Search by train, number, route, or operator email..."
+          placeholder="Search by train, number, or route..."
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="pl-9"
+          onChange={(event) => handleSearchChange(event.target.value)}
+          className="pr-10 pl-9"
         />
+
+        {search && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute top-1/2 right-1 h-8 w-8 -translate-y-1/2"
+            onClick={clearSearch}
+            aria-label="Clear search"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       {/* Train List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">All Trains</h2>
+          <h2 className="text-lg font-semibold">My Trains</h2>
           <span className="text-sm text-muted-foreground">
             {filteredTrains.length} trains
           </span>
@@ -224,11 +313,13 @@ export default function TrainsPage() {
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
               <TrainFront className="h-10 w-10 text-muted-foreground" />
+
               <p className="font-medium">No trains found</p>
+
               <p className="text-sm text-muted-foreground">
                 {search
                   ? "Try another search."
-                  : "There are no trains available yet."}
+                  : "You haven't created any trains yet."}
               </p>
 
               {isOperator && !search && (
@@ -237,137 +328,177 @@ export default function TrainsPage() {
                   Add Your First Train
                 </Button>
               )}
+
+              {search && (
+                <Button variant="outline" onClick={clearSearch}>
+                  Clear Search
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredTrains.map((train) => {
-              const isOwner = train.createdBy === currentUserId
+              const isOwner =
+                train.operatorEmail?.toLowerCase() === currentUserEmail
+
+              const availableSeats = Math.max(
+                0,
+                train.capacity - train.confirmedCount
+              )
 
               return (
-                <Card key={train._id} className="overflow-hidden">
-                  <CardContent className="flex flex-col gap-4 p-4 md:flex-row md:items-center">
+                <Card
+                  key={train._id}
+                  className="overflow-hidden transition-shadow hover:shadow-md"
+                >
+                  <CardContent className="flex h-full flex-col gap-4 p-4 sm:flex-row">
                     {/* Image */}
-                    <div className="h-24 w-full shrink-0 overflow-hidden rounded-lg bg-muted md:w-32">
+                    <div className="relative h-48 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:h-auto sm:min-h-40 sm:w-36">
                       {train.image ? (
-                        <img
+                        <Image
                           src={train.image}
                           alt={train.name}
-                          className="h-full w-full object-cover"
+                          fill
+                          unoptimized
+                          sizes="(max-width: 640px) 100vw, 144px"
+                          className="object-cover"
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center">
-                          <TrainFront className="h-9 w-9 text-muted-foreground" />
+                          <TrainFront className="h-10 w-10 text-muted-foreground" />
                         </div>
                       )}
                     </div>
 
-                    {/* Train Name and Operator */}
-                    <div className="min-w-0 flex-1 space-y-2">
+                    {/* Train Information */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold">{train.name}</h3>
+                        <h3 className="text-base font-semibold">
+                          {train.name}
+                        </h3>
+
                         <Badge variant="secondary">#{train.trainNumber}</Badge>
-                        {isOwner && <Badge variant="outline">Your Train</Badge>}
+
+                        <Badge variant="outline">Your Train</Badge>
                       </div>
 
-                      <p className="text-sm text-muted-foreground">
-                        {train.origin} → {train.destination}
-                      </p>
+                      {/* Route */}
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-medium">{train.origin}</span>
+                        <span className="text-muted-foreground">→</span>
+                        <span className="font-medium">{train.destination}</span>
+                      </div>
 
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {/* Schedule */}
+                      <div className="grid grid-cols-1 gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-2">
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">
+                            Departure
+                          </p>
+                          <p className="text-sm font-medium">
+                            {formatDateTime(train.departureTime)}
+                          </p>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-xs text-muted-foreground">
+                            Arrival
+                          </p>
+                          <p className="text-sm font-medium">
+                            {formatDateTime(train.arrivalTime)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Fare and Seats */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Fare</p>
+                          <p className="font-semibold">
+                            ৳{(train.fare.amountMinor / 100).toFixed(2)}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-muted-foreground">
+                            Available Seats
+                          </p>
+                          <p className="font-semibold">
+                            {availableSeats}/{train.capacity}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Operator Email */}
+                      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <Mail className="h-3.5 w-3.5 shrink-0" />
-                        <span className="break-all">
-                          {train.operatorEmail || "Operator email unavailable"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Schedule */}
-                    <div className="grid flex-1 grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p className="text-xs text-muted-foreground">
-                          Departure
-                        </p>
-                        <p className="font-medium">{train.departureTime}</p>
+                        <span className="break-all">{train.operatorEmail}</span>
                       </div>
 
-                      <div>
-                        <p className="text-xs text-muted-foreground">Arrival</p>
-                        <p className="font-medium">{train.arrivalTime}</p>
+                      {/* Actions */}
+                      <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3">
+                        {/* View */}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => router.push(`/trains/${train._id}`)}
+                        >
+                          <Eye className="mr-2 h-4 w-4" />
+                          View
+                        </Button>
+
+                        {isOperator &&
+                          isOwner &&
+                          (confirmDeleteId === train._id ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setConfirmDeleteId(null)}
+                                disabled={deletingId === train._id}
+                              >
+                                Cancel
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => handleDelete(train._id)}
+                                disabled={deletingId === train._id}
+                              >
+                                {deletingId === train._id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Confirm Delete
+                                  </>
+                                )}
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openEditDialog(train)}
+                              >
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => setConfirmDeleteId(train._id)}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                              </Button>
+                            </>
+                          ))}
                       </div>
-                    </div>
-
-                    {/* Fare */}
-                    <div className="min-w-24">
-                      <p className="text-xs text-muted-foreground">Fare</p>
-                      <p className="font-semibold">
-                        ৳{(train.fare.amountMinor / 100).toFixed(2)}
-                      </p>
-                    </div>
-
-                    {/* Seats */}
-                    <div className="min-w-24">
-                      <p className="text-xs text-muted-foreground">
-                        Seats Booked
-                      </p>
-                      <p className="font-medium">
-                        {train.confirmedCount}/{train.capacity}
-                      </p>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex shrink-0 items-center gap-2 border-t pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4">
-                      {isOperator && isOwner ? (
-                        confirmDeleteId === train._id ? (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setConfirmDeleteId(null)}
-                              disabled={deletingId === train._id}
-                            >
-                              Cancel
-                            </Button>
-
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => handleDelete(train._id)}
-                              disabled={deletingId === train._id}
-                            >
-                              {deletingId === train._id ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                "Confirm"
-                              )}
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              size="icon"
-                              variant="outline"
-                              onClick={() => openEditDialog(train)}
-                              title="Edit train"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-
-                            <Button
-                              size="icon"
-                              variant="destructive"
-                              onClick={() => setConfirmDeleteId(train._id)}
-                              title="Delete train"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          No actions
-                        </span>
-                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -386,5 +517,19 @@ export default function TrainsPage() {
         onSubmit={handleSubmit}
       />
     </div>
+  )
+}
+
+export default function TrainsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex justify-center py-12">
+          <Loader2 className="h-7 w-7 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <TrainsManagement />
+    </Suspense>
   )
 }
