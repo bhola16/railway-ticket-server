@@ -1,112 +1,135 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export interface TrainInput {
-  name: string
-  trainNumber: string
-  image: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-  timezone: "Asia/Dhaka"
+  name: string;
+  trainNumber: string;
+  image: string;
+  origin: string;
+  destination: string;
+  timezone: "Asia/Dhaka";
+  classes: string[];
+  capacity: number;
+}
+
+export interface Train {
+  _id: string;
+  name: string;
+  trainNumber: string;
+  image: string;
+  origin: string;
+  destination: string;
+  timezone: "Asia/Dhaka";
+  classes: string[];
+  capacity: number;
+  createdBy?: string;
+  operatorEmail?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ScheduleClass {
+  name: string;
   fare: {
-    amountMinor: number
-    currency: "BDT"
-  }
-  capacity: number
+    amountMinor: number;
+    currency: "BDT";
+  };
+  capacity: number;
+  bookedCount: number;
+  availableSeats: number;
+  isAvailable: boolean;
 }
 
+export interface Schedule {
+  _id: string;
+  trainId: string;
+  trainName: string;
+  trainNumber: string;
+  origin: string;
+  destination: string;
+  journeyDate: string;
+  departureTime: string;
+  arrivalTime: string;
+  timezone: "Asia/Dhaka";
+  classes: ScheduleClass[];
+}
+
+const request = async (url: string, options?: RequestInit) => {
+  const response = await fetch(url, options);
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Request failed.");
+  }
+
+  return result;
+};
+
+// Get all permanent train records
 export const getAllTrains = async () => {
-  try {
-    const response = await fetch(`${API_URL}/trains`, {
-      method: "GET",
-      cache: "no-store",
-    })
+  return request(`${API_URL}/trains`, {
+    method: "GET",
+    cache: "no-store",
+  });
+};
 
-    const result = await response.json()
 
-    if (!response.ok) {
-      throw new Error(result.message || "Failed to fetch trains.")
-    }
-
-    return result
-  } catch (error) {
-    throw error instanceof Error
-      ? error
-      : new Error("Unable to connect to the server.")
-  }
+export const getAllUpcomingSchedules = async () => {
+  return request(`${API_URL}/availability`, {
+    method: "GET",
+    cache: "no-store",
+  })
 }
 
+// Search actual journeys from schedules
+export const searchSchedules = async (params: {
+  origin: string;
+  destination: string;
+  journeyDate: string;
+}) => {
+  const query = new URLSearchParams({
+    origin: params.origin,
+    destination: params.destination,
+    journeyDate: params.journeyDate,
+  });
+
+  return request(`${API_URL}/availability/search?${query.toString()}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+};
+
+// Create a train
 export const createTrain = async (trainData: TrainInput) => {
-  try {
-    const response = await fetch(`${API_URL}/trains`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(trainData),
-    })
+  return request(`${API_URL}/trains`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(trainData),
+  });
+};
 
-    const result = await response.json()
-
-    if (!response.ok) {
-      throw new Error(result.message || "Failed to create train.")
-    }
-
-    return result
-  } catch (error) {
-    throw error instanceof Error
-      ? error
-      : new Error("Unable to connect to the server.")
-  }
-}
-
+// Update a train
 export const updateTrain = async (
   trainId: string,
-  trainData: Partial<TrainInput>
+  trainData: Partial<TrainInput>,
 ) => {
-  try {
-    const response = await fetch(`${API_URL}/trains/${trainId}`, {
-      method: "PATCH",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(trainData),
-    })
+  return request(`${API_URL}/trains/${trainId}`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(trainData),
+  });
+};
 
-    const result = await response.json()
-
-    if (!response.ok) {
-      throw new Error(result.message || "Failed to update train.")
-    }
-
-    return result
-  } catch (error) {
-    throw error instanceof Error
-      ? error
-      : new Error("Unable to connect to the server.")
-  }
-}
-
+// Delete a train
 export const deleteTrain = async (trainId: string) => {
-  try {
-    const response = await fetch(`${API_URL}/trains/${trainId}`, {
-      method: "DELETE",
-      credentials: "include",
-    })
-
-    const result = await response.json()
-
-    if (!response.ok) {
-      throw new Error(result.message || "Failed to delete train.")
-    }
-
-    return result
-  } catch (error) {
-    throw error instanceof Error
-      ? error
-      : new Error("Unable to connect to the server.")
-  }
-}
+  return request(`${API_URL}/trains/${trainId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+};

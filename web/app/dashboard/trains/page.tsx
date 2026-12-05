@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react"
 import Image from "next/image"
-import Link from "next/link"
 import { Suspense, useCallback, useEffect, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
@@ -23,6 +22,7 @@ import {
   deleteTrain,
   getAllTrains,
   updateTrain,
+  type Train,
   type TrainInput,
 } from "@/lib/train/train-api"
 
@@ -32,46 +32,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-
-interface Train {
-  _id: string
-  name: string
-  trainNumber: string
-  image: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-  timezone: "Asia/Dhaka"
-  fare: {
-    amountMinor: number
-    currency: "BDT"
-  }
-  capacity: number
-  confirmedCount: number
-  createdBy?: string
-  operatorEmail: string
-  createdAt?: string
-  updatedAt?: string
-}
-
-function formatDateTime(value: string) {
-  if (!value) return "N/A"
-
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return value
-
-  return date.toLocaleString("en-BD", {
-    timeZone: "Asia/Dhaka",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  })
-}
 
 function TrainsManagement() {
   const router = useRouter()
@@ -96,12 +56,10 @@ function TrainsManagement() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTrain, setEditingTrain] = useState<Train | null>(null)
 
-  // Keep search input synchronized with URL parameters.
   useEffect(() => {
     setSearch(searchParams.get("search") || "")
   }, [searchParams])
 
-  // Update URL whenever the search changes.
   const handleSearchChange = (value: string) => {
     setSearch(value)
 
@@ -125,7 +83,6 @@ function TrainsManagement() {
     router.replace(pathname, { scroll: false })
   }
 
-  // Load only the current operator's trains.
   const loadTrains = useCallback(async () => {
     if (!currentUserEmail) {
       setTrains([])
@@ -155,7 +112,7 @@ function TrainsManagement() {
 
   useEffect(() => {
     if (!sessionLoading) {
-      loadTrains()
+      void loadTrains()
     }
   }, [sessionLoading, loadTrains])
 
@@ -213,7 +170,6 @@ function TrainsManagement() {
     }
   }
 
-  // Filter using the search value from URL parameters.
   const query = search.trim().toLowerCase()
 
   const filteredTrains = trains.filter((train) => {
@@ -227,7 +183,6 @@ function TrainsManagement() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Train Management</h1>
@@ -244,7 +199,6 @@ function TrainsManagement() {
         )}
       </div>
 
-      {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardContent className="flex items-center gap-4 p-5">
@@ -271,7 +225,6 @@ function TrainsManagement() {
         </Card>
       </div>
 
-      {/* Search */}
       <div className="relative max-w-md">
         <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
@@ -296,7 +249,6 @@ function TrainsManagement() {
         )}
       </div>
 
-      {/* Train List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">My Trains</h2>
@@ -342,18 +294,12 @@ function TrainsManagement() {
               const isOwner =
                 train.operatorEmail?.toLowerCase() === currentUserEmail
 
-              const availableSeats = Math.max(
-                0,
-                train.capacity - train.confirmedCount
-              )
-
               return (
                 <Card
                   key={train._id}
                   className="overflow-hidden transition-shadow hover:shadow-md"
                 >
                   <CardContent className="flex h-full flex-col gap-4 p-4 sm:flex-row">
-                    {/* Image */}
                     <div className="relative h-48 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:h-auto sm:min-h-40 sm:w-36">
                       {train.image ? (
                         <Image
@@ -371,7 +317,6 @@ function TrainsManagement() {
                       )}
                     </div>
 
-                    {/* Train Information */}
                     <div className="flex min-w-0 flex-1 flex-col gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-base font-semibold">
@@ -379,66 +324,59 @@ function TrainsManagement() {
                         </h3>
 
                         <Badge variant="secondary">#{train.trainNumber}</Badge>
-
                         <Badge variant="outline">Your Train</Badge>
                       </div>
 
-                      {/* Route */}
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="font-medium">{train.origin}</span>
                         <span className="text-muted-foreground">→</span>
                         <span className="font-medium">{train.destination}</span>
                       </div>
 
-                      {/* Schedule */}
-                      <div className="grid grid-cols-1 gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-2">
-                        <div className="min-w-0">
-                          <p className="text-xs text-muted-foreground">
-                            Departure
-                          </p>
-                          <p className="text-sm font-medium">
-                            {formatDateTime(train.departureTime)}
-                          </p>
-                        </div>
+                      <div className="rounded-lg bg-muted/50 p-3">
+                        <p className="mb-2 text-xs text-muted-foreground">
+                          Available Classes
+                        </p>
 
-                        <div className="min-w-0">
-                          <p className="text-xs text-muted-foreground">
-                            Arrival
-                          </p>
-                          <p className="text-sm font-medium">
-                            {formatDateTime(train.arrivalTime)}
-                          </p>
+                        <div className="flex flex-wrap gap-2">
+                          {train.classes?.length ? (
+                            train.classes.map((className) => (
+                              <Badge key={className} variant="secondary">
+                                {className}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-sm text-muted-foreground">
+                              No classes configured
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      {/* Fare and Seats */}
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <p className="text-xs text-muted-foreground">Fare</p>
-                          <p className="font-semibold">
-                            ৳{(train.fare.amountMinor / 100).toFixed(2)}
+                          <p className="text-xs text-muted-foreground">
+                            Total Capacity
                           </p>
+                          <p className="font-semibold">{train.capacity}</p>
                         </div>
 
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            Available Seats
+                            Timezone
                           </p>
-                          <p className="font-semibold">
-                            {availableSeats}/{train.capacity}
-                          </p>
+                          <p className="font-semibold">{train.timezone}</p>
                         </div>
                       </div>
 
-                      {/* Operator Email */}
                       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <Mail className="h-3.5 w-3.5 shrink-0" />
-                        <span className="break-all">{train.operatorEmail}</span>
+                        <span className="break-all">
+                          {train.operatorEmail || "N/A"}
+                        </span>
                       </div>
 
-                      {/* Actions */}
                       <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3">
-                        {/* View */}
                         <Button
                           size="sm"
                           variant="outline"
@@ -508,7 +446,6 @@ function TrainsManagement() {
         )}
       </div>
 
-      {/* Add / Edit Dialog */}
       <TrainFormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}

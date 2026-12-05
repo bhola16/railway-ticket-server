@@ -1,21 +1,11 @@
-import express, { type Request, type Response } from "express";
-import availabilityController from "./availability.controller.ts";
+import express from "express";
+import * as availabilityController from "./availability.controller.ts";
 
 export const availabilityRouter = express.Router();
 
-availabilityRouter.get("/search", availabilityController.searchSchedules);
+availabilityRouter.get("/", availabilityController.getAllSchedules);
 
-// Existing smoke-test routes
-availabilityRouter.get("/", (_req: Request, res: Response) => {
-  res.json({
-    status: "ok",
-    message: "Availability service is running.",
-  });
-});
-
-availabilityRouter.get("/events", (_req: Request, res: Response) => {
-  res.json({
-    status: "ok",
-    message: "This is event.",
-  });
-});
+availabilityRouter.get(
+  "/search",
+  availabilityController.searchSchedulesController,
+);

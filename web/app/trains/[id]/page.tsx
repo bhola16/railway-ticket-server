@@ -6,7 +6,6 @@ import { useEffect, useState } from "react"
 import {
   ArrowLeft,
   CalendarDays,
-  Clock3,
   Loader2,
   Mail,
   MapPin,
@@ -14,59 +13,11 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { getAllTrains } from "@/lib/train/train-api"
+import { getAllTrains, type Train } from "@/lib/train/train-api"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-
-interface Train {
-  _id: string
-  name: string
-  trainNumber: string
-  image: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-  timezone: "Asia/Dhaka"
-  fare: {
-    amountMinor: number
-    currency: "BDT"
-  }
-  capacity: number
-  confirmedCount: number
-  classes?: string[]
-  createdBy?: string
-  operatorEmail?: string
-  createdAt?: string
-  updatedAt?: string
-}
-
-const formatDateTime = (value: string) => {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return value
-
-  return new Intl.DateTimeFormat("en-BD", {
-    timeZone: "Asia/Dhaka",
-    dateStyle: "full",
-    timeStyle: "short",
-  }).format(date)
-}
-
-const formatTime = (value: string) => {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return value
-
-  return new Intl.DateTimeFormat("en-BD", {
-    timeZone: "Asia/Dhaka",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date)
-}
 
 const formatDate = (value?: string) => {
   if (!value) return "Not available"
@@ -117,7 +68,7 @@ export default function TrainDetailsPage() {
     }
 
     if (params.id) {
-      loadTrain()
+      void loadTrain()
     }
   }, [params.id])
 
@@ -140,7 +91,7 @@ export default function TrainDetailsPage() {
           This train may have been deleted or does not exist.
         </p>
 
-        <Button onClick={() => router.push("/dashboard/trains")}>
+        <Button onClick={() => router.push("/trains")}>
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Trains
         </Button>
@@ -148,33 +99,18 @@ export default function TrainDetailsPage() {
     )
   }
 
-  const availableSeats = Math.max(0, train.capacity - train.confirmedCount)
-
-  const availability = availableSeats > 0 ? "Available" : "Fully Booked"
-
-  const occupancyPercentage =
-    train.capacity > 0
-      ? Math.min(100, (train.confirmedCount / train.capacity) * 100)
-      : 0
-
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          variant="outline"
-          onClick={() => router.push("/dashboard/trains")}
-        >
+        <Button variant="outline" onClick={() => router.push("/trains")}>
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Trains
         </Button>
 
-        <Badge variant={availableSeats > 0 ? "default" : "destructive"}>
-          {availability}
-        </Badge>
+        <Badge variant="secondary">Train #{train.trainNumber}</Badge>
       </div>
 
-      {/* Train Image */}
+      {/* Train image */}
       <Card className="overflow-hidden py-0">
         <div className="relative h-64 w-full bg-muted sm:h-80 lg:h-96">
           {train.image ? (
@@ -197,12 +133,12 @@ export default function TrainDetailsPage() {
 
           <div className="absolute right-5 bottom-5 left-5 text-white">
             <Badge variant="secondary" className="mb-3">
-              Train #{train.trainNumber}
+              Bangladesh Railway
             </Badge>
 
             <h1 className="text-2xl font-bold sm:text-4xl">{train.name}</h1>
 
-            <p className="mt-2 flex items-center gap-2 text-sm text-white/90 sm:text-base">
+            <p className="mt-2 flex items-center gap-2 text-sm sm:text-base">
               <MapPin className="h-4 w-4" />
               {train.origin} → {train.destination}
             </p>
@@ -210,60 +146,49 @@ export default function TrainDetailsPage() {
         </div>
       </Card>
 
-      {/* Details */}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          {/* Journey Information */}
+          {/* Basic information */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <TrainFront className="h-5 w-5 text-primary" />
-                Journey Information
+                Train Information
               </CardTitle>
             </CardHeader>
 
-            <CardContent>
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">Departure</p>
-
-                  <p className="text-xl font-bold">
-                    {formatTime(train.departureTime)}
-                  </p>
-
-                  <p className="text-sm text-muted-foreground">
-                    {formatDateTime(train.departureTime)}
-                  </p>
-
-                  <p className="font-medium">{train.origin}</p>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">Arrival</p>
-
-                  <p className="text-xl font-bold">
-                    {formatTime(train.arrivalTime)}
-                  </p>
-
-                  <p className="text-sm text-muted-foreground">
-                    {formatDateTime(train.arrivalTime)}
-                  </p>
-
-                  <p className="font-medium">{train.destination}</p>
-                </div>
+            <CardContent className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <p className="text-sm text-muted-foreground">Train name</p>
+                <p className="font-semibold">{train.name}</p>
               </div>
 
-              <div className="mt-6 flex items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
-                <Clock3 className="h-4 w-4" />
-                Timezone: {train.timezone}
+              <div>
+                <p className="text-sm text-muted-foreground">Train number</p>
+                <p className="font-semibold">{train.trainNumber}</p>
+              </div>
+
+              <div>
+                <p className="text-sm text-muted-foreground">Origin</p>
+                <p className="font-semibold">{train.origin}</p>
+              </div>
+
+              <div>
+                <p className="text-sm text-muted-foreground">Destination</p>
+                <p className="font-semibold">{train.destination}</p>
+              </div>
+
+              <div className="sm:col-span-2">
+                <p className="text-sm text-muted-foreground">Timezone</p>
+                <p className="font-semibold">{train.timezone}</p>
               </div>
             </CardContent>
           </Card>
 
-          {/* Classes */}
+          {/* Train classes */}
           <Card>
             <CardHeader>
-              <CardTitle>Available Classes</CardTitle>
+              <CardTitle>Supported Classes</CardTitle>
             </CardHeader>
 
             <CardContent>
@@ -284,63 +209,24 @@ export default function TrainDetailsPage() {
           </Card>
         </div>
 
-        {/* Sidebar */}
         <div className="space-y-6">
-          {/* Fare */}
+          {/* Capacity */}
           <Card>
             <CardHeader>
-              <CardTitle>Ticket Fare</CardTitle>
+              <CardTitle>Train Capacity</CardTitle>
             </CardHeader>
 
             <CardContent>
               <p className="text-3xl font-bold text-primary">
-                ৳{(train.fare.amountMinor / 100).toLocaleString("en-BD")}
+                {train.capacity}
               </p>
-
               <p className="mt-1 text-xs text-muted-foreground">
-                {train.fare.currency}
+                Maximum total seats across all classes
               </p>
             </CardContent>
           </Card>
 
-          {/* Seat Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Seat Information</CardTitle>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Total capacity
-                </span>
-                <span className="font-semibold">{train.capacity}</span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Confirmed</span>
-                <span className="font-semibold">{train.confirmedCount}</span>
-              </div>
-
-              <div className="flex justify-between border-t pt-4">
-                <span className="text-sm text-muted-foreground">
-                  Available seats
-                </span>
-                <span className="text-lg font-bold text-primary">
-                  {availableSeats}
-                </span>
-              </div>
-
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-primary"
-                  style={{ width: `${occupancyPercentage}%` }}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Operator Information */}
+          {/* Operator */}
           <Card>
             <CardHeader>
               <CardTitle>Operator Information</CardTitle>
@@ -352,7 +238,7 @@ export default function TrainDetailsPage() {
 
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">
-                    Operator Email
+                    Operator email
                   </p>
 
                   <p className="text-sm font-medium break-all">
@@ -363,7 +249,7 @@ export default function TrainDetailsPage() {
             </CardContent>
           </Card>
 
-          {/* Record Information */}
+          {/* Record information */}
           <Card>
             <CardHeader>
               <CardTitle>Record Information</CardTitle>
@@ -371,14 +257,12 @@ export default function TrainDetailsPage() {
 
             <CardContent className="space-y-3 text-sm">
               <div>
-                <p className="text-xs text-muted-foreground">Created At</p>
-
+                <p className="text-xs text-muted-foreground">Created at</p>
                 <p className="font-medium">{formatDate(train.createdAt)}</p>
               </div>
 
               <div className="flex items-center gap-2 border-t pt-3">
                 <CalendarDays className="h-4 w-4 text-muted-foreground" />
-
                 <span className="text-xs break-all text-muted-foreground">
                   Train ID: {train._id}
                 </span>
@@ -388,14 +272,10 @@ export default function TrainDetailsPage() {
         </div>
       </div>
 
-      {/* Footer */}
       <div className="flex justify-end">
-        <Button
-          variant="outline"
-          onClick={() => router.push("/trains")}
-        >
+        <Button variant="outline" onClick={() => router.push("/trains")}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Explore More Trains
+          Explore Trains
         </Button>
       </div>
     </div>

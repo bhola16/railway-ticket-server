@@ -1,9 +1,9 @@
 "use client"
 
-import { Loader2, ImagePlus, X, CalendarClock } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
+import { ImagePlus, Loader2, X } from "lucide-react"
 import Image from "next/image"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -16,29 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
-import type { TrainInput } from "@/lib/train/train-api"
-
-interface Train {
-  _id: string
-  name: string
-  trainNumber: string
-  image: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-  timezone: "Asia/Dhaka"
-  fare: {
-    amountMinor: number
-    currency: "BDT"
-  }
-  capacity: number
-  confirmedCount: number
-  createdBy: string
-  createdAt: string
-  updatedAt: string
-}
-
+import type { Train, TrainInput } from "@/lib/train/train-api"
 interface TrainFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -53,13 +31,8 @@ const initialForm: TrainInput = {
   image: "",
   origin: "",
   destination: "",
-  departureTime: "",
-  arrivalTime: "",
   timezone: "Asia/Dhaka",
-  fare: {
-    amountMinor: 0,
-    currency: "BDT",
-  },
+  classes: [],
   capacity: 100,
 }
 
@@ -71,10 +44,8 @@ export default function TrainFormDialog({
   onSubmit,
 }: TrainFormDialogProps) {
   const [formData, setFormData] = useState<TrainInput>(initialForm)
+  const [classesText, setClassesText] = useState("")
   const [imageError, setImageError] = useState(false)
-
-  const departureRef = useRef<HTMLInputElement>(null)
-  const arrivalRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -88,65 +59,94 @@ export default function TrainFormDialog({
         image: train.image || "",
         origin: train.origin,
         destination: train.destination,
-        departureTime: train.departureTime,
-        arrivalTime: train.arrivalTime,
         timezone: "Asia/Dhaka",
-        fare: {
-          amountMinor: train.fare.amountMinor,
-          currency: "BDT",
-        },
+        classes: train.classes || [],
         capacity: train.capacity,
       })
+
+      setClassesText((train.classes || []).join(", "))
     } else {
       setFormData(initialForm)
+      setClassesText("")
     }
   }, [open, train])
 
-  const handleChange = (field: keyof TrainInput, value: string | number) => {
+  const handleChange = (
+    field: "name" | "trainNumber" | "image" | "origin" | "destination",
+    value: string
+  ) => {
     setFormData((previous) => ({
       ...previous,
       [field]: value,
     }))
   }
 
-  const openDatePicker = (ref: React.RefObject<HTMLInputElement | null>) => {
-    const input = ref.current
-    if (!input) return
-
-    if (typeof input.showPicker === "function") {
-      input.showPicker()
-    } else {
-      input.focus()
-    }
-  }
-
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+
+    if (!formData.name.trim()) {
+      toast.error("Please enter the train name.")
+      return
+    }
+
+    if (!formData.trainNumber.trim()) {
+      toast.error("Please enter the train number.")
+      return
+    }
+
+    if (!formData.origin.trim() || !formData.destination.trim()) {
+      toast.error("Please enter both origin and destination.")
+      return
+    }
+
+    if (
+      formData.origin.trim().toLowerCase() ===
+      formData.destination.trim().toLowerCase()
+    ) {
+      toast.error("Origin and destination cannot be the same.")
+      return
+    }
 
     if (!formData.image.trim()) {
       toast.error("Please provide a train image URL.")
       return
     }
 
-    if (formData.capacity < 1 || formData.capacity > 100) {
+    if (
+      !Number.isInteger(formData.capacity) ||
+      formData.capacity < 1 ||
+      formData.capacity > 100
+    ) {
       toast.error("Train capacity must be between 1 and 100.")
       return
     }
 
-    if (formData.fare.amountMinor <= 0) {
-      toast.error("Please enter a valid ticket fare.")
+    const classes = classesText
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+
+    if (classes.length === 0) {
+      toast.error("Please enter at least one train class.")
       return
     }
 
-    if (
-      new Date(formData.arrivalTime).getTime() <=
-      new Date(formData.departureTime).getTime()
-    ) {
-      toast.error("Arrival time must be after departure time.")
+    const uniqueClasses = new Set(classes.map((item) => item.toLowerCase()))
+
+    if (uniqueClasses.size !== classes.length) {
+      toast.error("Duplicate train classes are not allowed.")
       return
     }
 
-    await onSubmit(formData)
+    await onSubmit({
+      ...formData,
+      name: formData.name.trim(),
+      trainNumber: formData.trainNumber.trim(),
+      image: formData.image.trim(),
+      origin: formData.origin.trim(),
+      destination: formData.destination.trim(),
+      classes,
+    })
   }
 
   return (
@@ -154,13 +154,15 @@ export default function TrainFormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="space-y-2">
           <DialogTitle>{train ? "Edit Train" : "Add New Train"}</DialogTitle>
+
           <DialogDescription>
-            Enter train information, schedule, fare, and image.
+            Enter permanent train information, available classes, capacity and
+            image. Journey dates, times and fares are managed separately through
+            schedules.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-7 pt-2">
-          {/* Train Information */}
           <section className="space-y-4">
             <h3 className="border-b pb-2 text-sm font-semibold">
               Train Information
@@ -169,6 +171,7 @@ export default function TrainFormDialog({
             <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
               <div className="space-y-2.5">
                 <label className="block text-sm font-medium">Train Name</label>
+
                 <Input
                   required
                   placeholder="e.g. Sundarban Express"
@@ -181,6 +184,7 @@ export default function TrainFormDialog({
                 <label className="block text-sm font-medium">
                   Train Number
                 </label>
+
                 <Input
                   required
                   placeholder="e.g. 726"
@@ -193,9 +197,10 @@ export default function TrainFormDialog({
 
               <div className="space-y-2.5">
                 <label className="block text-sm font-medium">Origin</label>
+
                 <Input
                   required
-                  placeholder="Departure station"
+                  placeholder="Starting station"
                   value={formData.origin}
                   onChange={(event) =>
                     handleChange("origin", event.target.value)
@@ -205,9 +210,10 @@ export default function TrainFormDialog({
 
               <div className="space-y-2.5">
                 <label className="block text-sm font-medium">Destination</label>
+
                 <Input
                   required
-                  placeholder="Arrival station"
+                  placeholder="Final station"
                   value={formData.destination}
                   onChange={(event) =>
                     handleChange("destination", event.target.value)
@@ -217,117 +223,57 @@ export default function TrainFormDialog({
             </div>
           </section>
 
-          {/* Schedule */}
           <section className="space-y-4">
             <h3 className="border-b pb-2 text-sm font-semibold">
-              Train Schedule
+              Classes & Capacity
             </h3>
 
-            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-              <div className="space-y-2.5">
-                <label className="block text-sm font-medium">
-                  Departure Date & Time
-                </label>
+            <div className="space-y-2.5">
+              <label className="block text-sm font-medium">
+                Available Classes
+              </label>
 
-                <div
-                  className="relative cursor-pointer"
-                  onClick={() => openDatePicker(departureRef)}
-                >
-                  <Input
-                    ref={departureRef}
-                    required
-                    type="datetime-local"
-                    value={formData.departureTime}
-                    onChange={(event) =>
-                      handleChange("departureTime", event.target.value)
-                    }
-                    className="cursor-pointer pr-10"
-                  />
-                  <CalendarClock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                </div>
-              </div>
+              <Input
+                required
+                placeholder="Shovon, Shovon Chair, Snigdha, AC"
+                value={classesText}
+                onChange={(event) => setClassesText(event.target.value)}
+              />
 
-              <div className="space-y-2.5">
-                <label className="block text-sm font-medium">
-                  Arrival Date & Time
-                </label>
+              <p className="text-xs text-muted-foreground">
+                Separate class names with commas. These are the classes this
+                train supports; seat capacity and fares are configured for each
+                journey schedule.
+              </p>
+            </div>
 
-                <div
-                  className="relative cursor-pointer"
-                  onClick={() => openDatePicker(arrivalRef)}
-                >
-                  <Input
-                    ref={arrivalRef}
-                    required
-                    type="datetime-local"
-                    value={formData.arrivalTime}
-                    onChange={(event) =>
-                      handleChange("arrivalTime", event.target.value)
-                    }
-                    className="cursor-pointer pr-10"
-                  />
-                  <CalendarClock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                </div>
-              </div>
+            <div className="space-y-2.5">
+              <label className="block text-sm font-medium">
+                Total Seat Capacity (Max 100)
+              </label>
+
+              <Input
+                required
+                type="number"
+                min="1"
+                max="100"
+                value={formData.capacity}
+                onChange={(event) =>
+                  setFormData((previous) => ({
+                    ...previous,
+                    capacity: Number(event.target.value),
+                  }))
+                }
+              />
             </div>
           </section>
 
-          {/* Fare and Capacity */}
-          <section className="space-y-4">
-            <h3 className="border-b pb-2 text-sm font-semibold">
-              Fare & Capacity
-            </h3>
-
-            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-              <div className="space-y-2.5">
-                <label className="block text-sm font-medium">
-                  Ticket Fare (BDT)
-                </label>
-                <Input
-                  required
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  placeholder="e.g. 500"
-                  value={formData.fare.amountMinor / 100 || ""}
-                  onChange={(event) =>
-                    setFormData((previous) => ({
-                      ...previous,
-                      fare: {
-                        ...previous.fare,
-                        amountMinor: Math.round(
-                          Number(event.target.value) * 100
-                        ),
-                      },
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="space-y-2.5">
-                <label className="block text-sm font-medium">
-                  Seat Capacity (Max 100)
-                </label>
-                <Input
-                  required
-                  type="number"
-                  min="1"
-                  max="100"
-                  value={formData.capacity}
-                  onChange={(event) =>
-                    handleChange("capacity", Number(event.target.value))
-                  }
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Train Image */}
           <section className="space-y-4">
             <h3 className="border-b pb-2 text-sm font-semibold">Train Image</h3>
 
             <div className="space-y-2.5">
               <label className="block text-sm font-medium">Image URL</label>
+
               <Input
                 required
                 type="url"
@@ -364,6 +310,7 @@ export default function TrainFormDialog({
 
               <div className="min-w-0 flex-1 pt-1">
                 <p className="text-sm font-medium">Image Preview</p>
+
                 <p className="mt-1 text-xs text-muted-foreground">
                   Use a publicly accessible image URL. The image will appear on
                   the train list.

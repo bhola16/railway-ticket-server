@@ -1,21 +1,10 @@
 import { ObjectId } from "mongodb";
 import { trainCollection, type Train } from "./train.model.ts";
 
-type CreateTrainInput = Omit<
-  Train,
-  "_id" | "createdAt" | "updatedAt" | "confirmedCount"
->;
+type CreateTrainInput = Omit<Train, "_id" | "createdAt" | "updatedAt">;
 
 type UpdateTrainInput = Partial<
-  Omit<
-    Train,
-    | "_id"
-    | "createdBy"
-    | "operatorEmail"
-    | "createdAt"
-    | "updatedAt"
-    | "confirmedCount"
-  >
+  Omit<Train, "_id" | "createdBy" | "operatorEmail" | "createdAt" | "updatedAt">
 >;
 
 const loadAllTrains = async (): Promise<Train[]> => {
@@ -29,19 +18,18 @@ const loadTrainsByOperator = async (operatorId: string): Promise<Train[]> => {
 const createTrain = async (trainData: CreateTrainInput): Promise<Train> => {
   const now = new Date().toISOString();
 
-  const newTrain = {
+  const newTrain: Train = {
     ...trainData,
-    confirmedCount: 0,
     createdAt: now,
     updatedAt: now,
   };
 
-  const result = await trainCollection.insertOne(newTrain as Train);
+  const result = await trainCollection.insertOne(newTrain);
 
   return {
     ...newTrain,
     _id: result.insertedId,
-  } as Train;
+  };
 };
 
 const updateTrain = async (
@@ -60,14 +48,11 @@ const updateTrain = async (
     image: updateData.image,
     origin: updateData.origin,
     destination: updateData.destination,
-    departureTime: updateData.departureTime,
-    arrivalTime: updateData.arrivalTime,
     timezone: updateData.timezone,
-    fare: updateData.fare,
+    classes: updateData.classes,
     capacity: updateData.capacity,
   };
 
-  // Remove undefined fields so existing values are not overwritten.
   const cleanFields = Object.fromEntries(
     Object.entries(allowedFields).filter(([, value]) => value !== undefined),
   );

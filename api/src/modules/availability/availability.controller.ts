@@ -1,7 +1,31 @@
 import type { Request, Response } from "express";
-import availabilityService from "./availability.service.ts";
+import {
+  getAllUpcomingSchedules,
+  searchSchedules,
+} from "./availability.service.ts";
 
-const searchSchedules = async (req: Request, res: Response) => {
+export const getAllSchedules = async (_req: Request, res: Response) => {
+  try {
+    const data = await getAllUpcomingSchedules();
+
+    res.status(200).json({
+      success: true,
+      total: data.length,
+      data,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Failed to load schedules.",
+    });
+  }
+};
+
+export const searchSchedulesController = async (
+  req: Request,
+  res: Response,
+) => {
   try {
     const { origin, destination, journeyDate } = req.query;
 
@@ -12,12 +36,12 @@ const searchSchedules = async (req: Request, res: Response) => {
     ) {
       res.status(400).json({
         success: false,
-        message: "Origin, destination, and journey date are required.",
+        message: "Origin, destination and journey date are required.",
       });
       return;
     }
 
-    const schedules = await availabilityService.searchSchedules({
+    const data = await searchSchedules({
       origin,
       destination,
       journeyDate,
@@ -25,9 +49,8 @@ const searchSchedules = async (req: Request, res: Response) => {
 
     res.status(200).json({
       success: true,
-      message: "Schedules retrieved successfully.",
-      total: schedules.length,
-      data: schedules,
+      total: data.length,
+      data,
     });
   } catch (error) {
     res.status(400).json({
@@ -36,8 +59,4 @@ const searchSchedules = async (req: Request, res: Response) => {
         error instanceof Error ? error.message : "Failed to search schedules.",
     });
   }
-};
-
-export default {
-  searchSchedules,
 };

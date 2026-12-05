@@ -2,21 +2,15 @@ import type { ObjectId } from "mongodb";
 import { db } from "../../config/db.ts";
 
 export interface Train {
-  _id: ObjectId;
+  _id?: ObjectId;
   name: string;
   trainNumber: string;
   image: string;
   origin: string;
   destination: string;
-  departureTime: string;
-  arrivalTime: string;
   timezone: "Asia/Dhaka";
-  fare: {
-    amountMinor: number;
-    currency: "BDT";
-  };
+  classes: string[];
   capacity: number;
-  confirmedCount: number;
   createdBy: string;
   operatorEmail: string;
   createdAt: string;

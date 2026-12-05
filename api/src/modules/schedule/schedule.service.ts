@@ -217,6 +217,20 @@ const updateSchedule = async (
   let updatedClasses: ScheduleClass[] | undefined;
 
   if (input.classes !== undefined) {
+    // Prevent removing classes that already have booked seats.
+    for (const oldClass of existing.classes) {
+      const stillExists = input.classes.some(
+        (item) =>
+          item.name.trim().toLowerCase() === oldClass.name.trim().toLowerCase(),
+      );
+
+      if (!stillExists && oldClass.bookedCount > 0) {
+        throw new Error(
+          `Cannot remove ${oldClass.name} because it has booked seats.`,
+        );
+      }
+    }
+
     const train = await trainCollection.findOne({
       _id: existing.trainId,
     });

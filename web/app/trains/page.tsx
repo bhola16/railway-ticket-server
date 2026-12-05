@@ -13,41 +13,24 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { getAllTrains } from "@/lib/train/train-api"
+import {
+  getAllTrains,
+  searchSchedules,
+  type Schedule,
+  type Train,
+} from "@/lib/train/train-api"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import TrainsCard from "@/components/train/TrainCard"
+import TrainCard from "@/components/train/TrainCard"
 
 const classes = [
   { value: "any", label: "Any class" },
-  { value: "shovon", label: "Shovon" },
-  { value: "shovon-chair", label: "Shovon Chair" },
-  { value: "snigdha", label: "Snigdha" },
-  { value: "ac", label: "AC" },
+  { value: "Shovon", label: "Shovon" },
+  { value: "Shovon Chair", label: "Shovon Chair" },
+  { value: "Snigdha", label: "Snigdha" },
+  { value: "AC", label: "AC" },
 ]
-
-interface Train {
-  _id: string
-  name: string
-  trainNumber: string
-  image: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-  fare: {
-    amountMinor: number
-    currency: "BDT"
-  }
-  capacity: number
-  confirmedCount: number
-  classes?: string[]
-}
-
-function getJourneyDate(dateTime: string) {
-  return dateTime.includes("T") ? dateTime.split("T")[0] : ""
-}
 
 function normalizeClass(value: string) {
   return value.toLowerCase().replace(/[\s_-]/g, "")
@@ -58,8 +41,12 @@ function TrainsContent() {
   const searchParams = useSearchParams()
 
   const [trains, setTrains] = useState<Train[]>([])
+  const [schedules, setSchedules] = useState<Schedule[]>([])
+
   const [search, setSearch] = useState("")
   const [loading, setLoading] = useState(true)
+  const [searching, setSearching] = useState(false)
+  const [hasSearched, setHasSearched] = useState(false)
 
   const [origin, setOrigin] = useState(searchParams.get("origin") || "")
   const [destination, setDestination] = useState(
@@ -75,19 +62,11 @@ function TrainsContent() {
     searchParams.get("class") || "any"
   )
 
-  // Get unique stations from backend train data
-  const stations = useMemo(() => {
-    const uniqueStations = new Set<string>()
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+  }).format(new Date())
 
-    trains.forEach((train) => {
-      if (train.origin) uniqueStations.add(train.origin)
-      if (train.destination) uniqueStations.add(train.destination)
-    })
-
-    return Array.from(uniqueStations).sort((a, b) => a.localeCompare(b))
-  }, [trains])
-
-  // Load trains
+  // Load permanent train records for station names and images.
   useEffect(() => {
     const loadTrains = async () => {
       try {
@@ -105,86 +84,134 @@ function TrainsContent() {
     loadTrains()
   }, [])
 
-  // Keep form values synchronized with URL navigation
-  useEffect(() => {
-    setOrigin(searchParams.get("origin") || "")
-    setDestination(searchParams.get("destination") || "")
-    setDate(searchParams.get("date") || "")
+  // Unique stations from permanent train records.
+  const stations = useMemo(() => {
+    const uniqueStations = new Set<string>()
 
-    setPassengers(
-      Math.max(1, Math.min(100, Number(searchParams.get("passengers")) || 1))
-    )
-
-    setSelectedClass(searchParams.get("class") || "any")
-  }, [searchParams])
-
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Dhaka",
-  }).format(new Date())
-
-  // Filter trains
-  const filteredTrains = useMemo(() => {
-    const query = search.trim().toLowerCase()
-
-    return trains.filter((train) => {
-      const matchesSearch =
-        !query ||
-        train.name.toLowerCase().includes(query) ||
-        train.trainNumber.toLowerCase().includes(query) ||
-        train.origin.toLowerCase().includes(query) ||
-        train.destination.toLowerCase().includes(query)
-
-      const matchesOrigin =
-        !origin || train.origin.toLowerCase() === origin.toLowerCase()
-
-      const matchesDestination =
-        !destination ||
-        train.destination.toLowerCase() === destination.toLowerCase()
-
-      const matchesDate = !date || getJourneyDate(train.departureTime) === date
-
-      const availableSeats = train.capacity - train.confirmedCount
-      const matchesPassengers = availableSeats >= passengers
-
-      const matchesClass =
-        selectedClass === "any" ||
-        train.classes?.some(
-          (item) => normalizeClass(item) === normalizeClass(selectedClass)
-        ) === true
-
-      return (
-        matchesSearch &&
-        matchesOrigin &&
-        matchesDestination &&
-        matchesDate &&
-        matchesPassengers &&
-        matchesClass
-      )
+    trains.forEach((train) => {
+      if (train.origin) uniqueStations.add(train.origin)
+      if (train.destination) uniqueStations.add(train.destination)
     })
-  }, [trains, search, origin, destination, date, passengers, selectedClass])
 
-  // Apply search filters to URL
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+    return Array.from(uniqueStations).sort((a, b) => a.localeCompare(b))
+  }, [trains])
 
-    if (origin && destination && origin === destination) {
+  // Search actual schedules.
+  const handleSearch = async (event?: React.FormEvent<HTMLFormElement>) => {
+    event?.preventDefault()
+
+    if (!origin || !destination || !date) {
+      toast.error("Please select origin, destination and journey date.")
+      return
+    }
+
+    if (origin.toLowerCase() === destination.toLowerCase()) {
       toast.error("Origin and destination cannot be the same.")
       return
     }
 
-    const params = new URLSearchParams()
+    if (date < today) {
+      toast.error("Journey date cannot be in the past.")
+      return
+    }
 
-    if (origin) params.set("origin", origin)
-    if (destination) params.set("destination", destination)
-    if (date) params.set("date", date)
+    setSearching(true)
+    setHasSearched(true)
+    setSchedules([])
 
-    params.set("passengers", String(passengers))
-    params.set("class", selectedClass)
+    try {
+      const result = await searchSchedules({
+        origin,
+        destination,
+        journeyDate: date,
+      })
 
-    router.push(`/trains?${params.toString()}`)
+      setSchedules(result.data || [])
+
+      const params = new URLSearchParams({
+        origin,
+        destination,
+        date,
+        passengers: String(passengers),
+        class: selectedClass,
+      })
+
+      router.replace(`/trains?${params.toString()}`)
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to search schedules."
+      )
+    } finally {
+      setSearching(false)
+    }
   }
 
-  // Clear all filters
+  // Restore a previous search from the URL.
+  useEffect(() => {
+    const urlOrigin = searchParams.get("origin")
+    const urlDestination = searchParams.get("destination")
+    const urlDate = searchParams.get("date")
+
+    if (!urlOrigin || !urlDestination || !urlDate) return
+
+    setOrigin(urlOrigin)
+    setDestination(urlDestination)
+    setDate(urlDate)
+    setPassengers(
+      Math.max(1, Math.min(100, Number(searchParams.get("passengers")) || 1))
+    )
+    setSelectedClass(searchParams.get("class") || "any")
+
+    const restoreSearch = async () => {
+      setSearching(true)
+      setHasSearched(true)
+
+      try {
+        const result = await searchSchedules({
+          origin: urlOrigin,
+          destination: urlDestination,
+          journeyDate: urlDate,
+        })
+
+        setSchedules(result.data || [])
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Failed to restore search."
+        )
+      } finally {
+        setSearching(false)
+      }
+    }
+
+    void restoreSearch()
+    // Run when the URL changes.
+  }, [searchParams])
+
+  // Filter returned schedules by train, passenger count and class.
+  const filteredSchedules = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
+    return schedules.filter((schedule) => {
+      const matchesSearch =
+        !query ||
+        schedule.trainName.toLowerCase().includes(query) ||
+        schedule.trainNumber.toLowerCase().includes(query)
+
+      const matchingClasses = schedule.classes.filter((item) => {
+        const enoughSeats =
+          item.isAvailable && item.availableSeats >= passengers
+
+        const correctClass =
+          selectedClass === "any" ||
+          normalizeClass(item.name) === normalizeClass(selectedClass)
+
+        return enoughSeats && correctClass
+      })
+
+      return matchesSearch && matchingClasses.length > 0
+    })
+  }, [schedules, search, passengers, selectedClass])
+
   const clearFilters = () => {
     setOrigin("")
     setDestination("")
@@ -192,6 +219,8 @@ function TrainsContent() {
     setPassengers(1)
     setSelectedClass("any")
     setSearch("")
+    setSchedules([])
+    setHasSearched(false)
 
     router.replace("/trains")
   }
@@ -206,32 +235,25 @@ function TrainsContent() {
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl space-y-8 px-4 py-10 md:px-6">
-      {/* Page Heading */}
       <div className="space-y-2">
         <h1 className="text-3xl font-bold">Find Your Train</h1>
-
         <p className="text-muted-foreground">
-          Search trains by route, journey date, passengers, and class.
+          Search available journeys by route, date, passengers and class.
         </p>
       </div>
 
-      {/* Booking Search Form */}
       <Card>
         <CardContent className="p-4 sm:p-6">
           <form onSubmit={handleSearch}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {/* Origin */}
               <div>
                 <label className="mb-2 block text-sm font-medium">From</label>
-
                 <select
-                  name="origin"
                   value={origin}
                   onChange={(event) => setOrigin(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-emerald-600"
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
                   <option value="">Select origin</option>
-
                   {stations.map((station) => (
                     <option key={station} value={station}>
                       {station}
@@ -240,18 +262,14 @@ function TrainsContent() {
                 </select>
               </div>
 
-              {/* Destination */}
               <div>
                 <label className="mb-2 block text-sm font-medium">To</label>
-
                 <select
-                  name="destination"
                   value={destination}
                   onChange={(event) => setDestination(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-emerald-600"
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
                   <option value="">Select destination</option>
-
                   {stations.map((station) => (
                     <option key={station} value={station}>
                       {station}
@@ -260,33 +278,26 @@ function TrainsContent() {
                 </select>
               </div>
 
-              {/* Journey Date */}
               <div>
                 <label className="mb-2 block text-sm font-medium">
                   Journey date
                 </label>
-
                 <div className="relative">
                   <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
                   <input
                     type="date"
-                    name="date"
                     value={date}
                     min={today}
                     onChange={(event) => setDate(event.target.value)}
-                    onClick={(event) => event.currentTarget.showPicker()}
-                    className="h-11 w-full cursor-pointer rounded-lg border border-input bg-background pr-3 pl-9 text-sm outline-none focus:border-emerald-600"
+                    className="h-11 w-full rounded-lg border border-input bg-background pr-3 pl-9 text-sm"
                   />
                 </div>
               </div>
 
-              {/* Passengers */}
               <div>
                 <label className="mb-2 block text-sm font-medium">
                   Passengers
                 </label>
-
                 <div className="flex h-11 items-center justify-between rounded-lg border border-input px-2">
                   <button
                     type="button"
@@ -316,15 +327,12 @@ function TrainsContent() {
                 </div>
               </div>
 
-              {/* Class */}
               <div>
                 <label className="mb-2 block text-sm font-medium">Class</label>
-
                 <select
-                  name="class"
                   value={selectedClass}
                   onChange={(event) => setSelectedClass(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-emerald-600"
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
                   {classes.map((item) => (
                     <option key={item.value} value={item.value}>
@@ -335,21 +343,25 @@ function TrainsContent() {
               </div>
             </div>
 
-            {/* Form Actions */}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:w-auto"
+                disabled={searching}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60 sm:w-auto"
               >
-                <Search size={17} />
-                Search trains
+                {searching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search size={17} />
+                )}
+                Search schedules
               </button>
 
               <button
                 type="button"
                 onClick={clearFilters}
                 disabled={!hasActiveFilters}
-                className="flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-5 text-sm font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-5 text-sm font-medium hover:bg-muted disabled:opacity-40"
               >
                 <X size={16} />
                 Clear filters
@@ -359,21 +371,18 @@ function TrainsContent() {
         </CardContent>
       </Card>
 
-      {/* Search Results Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-xl font-semibold">Available trains</h2>
-
+          <h2 className="text-xl font-semibold">Available journeys</h2>
           <p className="text-sm text-muted-foreground">
-            {filteredTrains.length} train(s) found
+            {filteredSchedules.length} schedule(s) found
           </p>
         </div>
 
         <div className="relative w-full sm:max-w-sm">
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
           <Input
-            placeholder="Search by train or route..."
+            placeholder="Search by train name or number..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
@@ -381,38 +390,52 @@ function TrainsContent() {
         </div>
       </div>
 
-      {/* Results */}
-      {loading ? (
+      {loading || searching ? (
         <div className="flex justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-      ) : filteredTrains.length === 0 ? (
+      ) : !hasSearched ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <TrainFront className="h-12 w-12 text-muted-foreground" />
-
-            <h2 className="font-semibold">No trains found</h2>
-
+            <h2 className="font-semibold">Search for a journey</h2>
             <p className="text-sm text-muted-foreground">
-              Try changing your route, date, passenger count, or class.
+              Select your route and journey date to see available trains.
             </p>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="mt-2 text-sm font-semibold text-emerald-600 hover:underline"
-              >
-                Clear all filters
-              </button>
-            )}
+          </CardContent>
+        </Card>
+      ) : filteredSchedules.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <TrainFront className="h-12 w-12 text-muted-foreground" />
+            <h2 className="font-semibold">No available schedules found</h2>
+            <p className="text-sm text-muted-foreground">
+              Try another route, date, passenger count or class.
+            </p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-2 text-sm font-semibold text-emerald-600 hover:underline"
+            >
+              Clear filters
+            </button>
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredTrains.map((train) => (
-            <TrainsCard key={train._id} train={train} />
-          ))}
+          {filteredSchedules.map((schedule) => {
+            const train = trains.find((item) => item._id === schedule.trainId)
+
+            return (
+              <TrainCard
+                key={schedule._id}
+                schedule={schedule}
+                trainImage={train?.image}
+                passengers={passengers}
+                selectedClass={selectedClass}
+              />
+            )
+          })}
         </div>
       )}
     </main>
