@@ -180,7 +180,7 @@ const initiatePayment = async (input: InitiatePaymentInput) => {
     };
 
     const sslResponse = await getSSLClient().init(sslData);
-
+    console.log("SSLCOMMERZ Gateway URL:", sslResponse.GatewayPageURL);
     if (!sslResponse.GatewayPageURL) {
       throw new Error("SSLCOMMERZ did not return a payment URL.");
     }
@@ -261,9 +261,10 @@ const validateSuccessfulTransaction = async (
 
   const validatedAmountMinor = Math.round(Number(validation.amount) * 100);
 
-  const expectedAmountMinor = payment.amount.amountMinor.toNumber();
+  const expectedAmountMinor = Number(payment.amount.amountMinor);
 
   if (
+    !Number.isSafeInteger(expectedAmountMinor) ||
     !Number.isFinite(validatedAmountMinor) ||
     validatedAmountMinor !== expectedAmountMinor
   ) {
@@ -398,7 +399,6 @@ const handleIpn = async (data: Record<string, unknown>) => {
   return validateSuccessfulTransaction(data);
 };
 
-
 const handleFailedCallback = async (data: Record<string, unknown>) => {
   if (typeof data.tran_id === "string") {
     await paymentsCollection.updateOne(
@@ -440,7 +440,6 @@ const handleCancelledCallback = async (data: Record<string, unknown>) => {
     redirectUrl: `${getFrontendUrl()}/payment/result?status=cancelled`,
   };
 };
-
 
 const loadAllPayments = async () => {
   return paymentsCollection.find().sort({ createdAt: -1 }).toArray();

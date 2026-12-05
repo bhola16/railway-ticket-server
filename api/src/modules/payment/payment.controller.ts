@@ -5,38 +5,41 @@ const initiatePayment = async (req: Request, res: Response) => {
   try {
     const { bookingId, phone } = req.body;
 
-    if (typeof bookingId !== "string" || typeof phone !== "string") {
-      res.status(400).send({
-        success: false,
-        message: "Booking ID and phone number are required.",
-      });
-      return;
-    }
-
-    const result = await paymentService.initiatePayment({
+    const payment = await paymentService.initiatePayment({
       bookingId,
       phone,
       passengerId: req.user!.id,
     });
 
-    res.status(200).send({
+    res.status(200).json({
       success: true,
-      message: "Payment session created.",
-      data: result,
+      message: "Payment initiated successfully.",
+      data: {
+        gatewayUrl: payment.gatewayUrl,
+      },
     });
   } catch (error) {
-    res.status(400).send({
+    res.status(400).json({
       success: false,
       message:
-        error instanceof Error ? error.message : "Failed to initiate payment.",
+        error instanceof Error
+          ? error.message
+          : "Payment initialization failed.",
     });
   }
 };
 
 const handleSuccess = async (req: Request, res: Response) => {
   try {
+    const callbackData = {
+      ...req.query,
+      ...req.body,
+    };
+
+    console.log("SSLCOMMERZ Success Callback:", callbackData);
+
     const result = await paymentService.handleSuccessfulCallback(
-      req.body as Record<string, unknown>,
+      callbackData as Record<string, unknown>,
     );
 
     const frontendUrl = (
@@ -48,7 +51,7 @@ const handleSuccess = async (req: Request, res: Response) => {
       `${frontendUrl}/payment/result?status=${result.status.toLowerCase()}&bookingId=${result.bookingId}`,
     );
   } catch (error) {
-    console.error("SSLCOMMERZ success callback error:", error);
+    console.error("SSLCOMMERZ verification error:", error);
 
     const frontendUrl = (
       process.env.FRONTEND_URL || "http://localhost:3000"

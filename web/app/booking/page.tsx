@@ -1,7 +1,5 @@
 "use client"
 
-import { Suspense, useEffect, useMemo, useState } from "react"
-import { useSearchParams, useRouter } from "next/navigation"
 import {
   ArrowLeft,
   CalendarDays,
@@ -12,6 +10,8 @@ import {
   Plus,
   TrainFront,
 } from "lucide-react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { Card, CardContent } from "@/components/ui/card"
@@ -210,8 +210,11 @@ function BookingContent() {
         throw new Error(result.message || "Failed to create booking.")
       }
 
-      setBooking(result.data as Booking)
-      toast.success("Your booking has been created successfully.")
+      const createdBooking = result.data as Booking
+
+      // toast.success("Your booking has been created successfully.")
+
+      router.push(`/payment?bookingId=${createdBooking._id}`)
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Something went wrong."
