@@ -27,5 +27,5 @@ export const createBookingIndexes = async () => {
     },
   );
 
-  console.log("Booking indexes created.");
+  // console.log("Booking indexes created.");
 };

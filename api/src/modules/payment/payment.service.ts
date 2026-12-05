@@ -180,7 +180,7 @@ const initiatePayment = async (input: InitiatePaymentInput) => {
     };
 
     const sslResponse = await getSSLClient().init(sslData);
-    console.log("SSLCOMMERZ Gateway URL:", sslResponse.GatewayPageURL);
+    // console.log("SSLCOMMERZ Gateway URL:", sslResponse.GatewayPageURL);
     if (!sslResponse.GatewayPageURL) {
       throw new Error("SSLCOMMERZ did not return a payment URL.");
     }

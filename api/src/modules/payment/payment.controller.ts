@@ -36,7 +36,7 @@ const handleSuccess = async (req: Request, res: Response) => {
       ...req.body,
     };
 
-    console.log("SSLCOMMERZ Success Callback:", callbackData);
+    // console.log("SSLCOMMERZ Success Callback:", callbackData);
 
     const result = await paymentService.handleSuccessfulCallback(
       callbackData as Record<string, unknown>,

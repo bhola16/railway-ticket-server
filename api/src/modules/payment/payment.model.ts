@@ -65,5 +65,5 @@ export const createPaymentIndexes = async () => {
     { name: "passenger_payment_history" },
   );
 
-  console.log("Payment indexes created.");
+  // console.log("Payment indexes created.");
 };

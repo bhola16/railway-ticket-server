@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense } from "react"
+import { Suspense, useEffect, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import {
@@ -22,6 +22,10 @@ type ResultStatus =
   | "verification_failed"
   | "review_required"
 
+type VerificationState = "checking" | "verified" | "failed"
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL
+
 const resultConfig = {
   succeeded: {
     icon: CheckCircle2,
@@ -30,7 +34,6 @@ const resultConfig = {
       "Your payment has been verified successfully. Your train ticket is confirmed.",
     color: "text-green-600 dark:text-green-400",
     bg: "bg-green-100 dark:bg-green-950/40",
-    border: "border-green-200 dark:border-green-900",
   },
   failed: {
     icon: XCircle,
@@ -38,7 +41,6 @@ const resultConfig = {
     description: "Your payment could not be completed. Please try again.",
     color: "text-red-600 dark:text-red-400",
     bg: "bg-red-100 dark:bg-red-950/40",
-    border: "border-red-200 dark:border-red-900",
   },
   cancelled: {
     icon: AlertTriangle,
@@ -47,16 +49,14 @@ const resultConfig = {
       "You cancelled the payment process. Your booking has not been confirmed.",
     color: "text-orange-600 dark:text-orange-400",
     bg: "bg-orange-100 dark:bg-orange-950/40",
-    border: "border-orange-200 dark:border-orange-900",
   },
   verification_failed: {
     icon: ShieldCheck,
     title: "Verification Failed",
     description:
-      "We could not verify your payment. Please contact support before attempting another payment.",
+      "We could not verify your payment or booking. Please contact support before attempting another payment.",
     color: "text-red-600 dark:text-red-400",
     bg: "bg-red-100 dark:bg-red-950/40",
-    border: "border-red-200 dark:border-red-900",
   },
   review_required: {
     icon: Clock3,
@@ -65,7 +65,6 @@ const resultConfig = {
       "Your payment requires additional verification. Please wait while we review your transaction.",
     color: "text-amber-600 dark:text-amber-400",
     bg: "bg-amber-100 dark:bg-amber-950/40",
-    border: "border-amber-200 dark:border-amber-900",
   },
 }
 
@@ -79,11 +78,97 @@ function PaymentResultContent() {
     rawStatus in resultConfig ? rawStatus : "verification_failed"
   ) as ResultStatus
 
-  const result = resultConfig[status]
+  const [verification, setVerification] = useState<VerificationState>(
+    status === "succeeded" ? "checking" : "failed"
+  )
+
+  // Verify successful payments using the authenticated backend.
+  useEffect(() => {
+    if (status !== "succeeded") return
+
+    let cancelled = false
+
+    const verifyBooking = async () => {
+      try {
+        if (!bookingId || !API_URL) {
+          throw new Error("Booking information is missing.")
+        }
+
+        const response = await fetch(
+          `${API_URL}/bookings/${encodeURIComponent(bookingId)}`,
+          {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+          }
+        )
+
+        if (!response.ok) {
+          throw new Error("Booking verification failed.")
+        }
+
+        const result = await response.json()
+
+        if (!result.success) {
+          throw new Error(result.message || "Booking verification failed.")
+        }
+
+        const booking = result.data?.booking ?? result.data
+
+        const isPaymentSuccessful =
+          booking?.bookingStatus === "CONFIRMED" &&
+          booking?.paymentStatus === "PAID"
+
+        if (!isPaymentSuccessful) {
+          throw new Error("Payment has not been confirmed.")
+        }
+
+        if (!cancelled) {
+          setVerification("verified")
+        }
+      } catch (error) {
+        console.error("Booking verification error:", error)
+
+        if (!cancelled) {
+          setVerification("failed")
+        }
+      }
+    }
+
+    verifyBooking()
+
+    return () => {
+      cancelled = true
+    }
+  }, [status, bookingId])
+
+  // Do not show success before backend verification finishes.
+  if (status === "succeeded" && verification === "checking") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-slate-950">
+        <div className="text-center">
+          <RefreshCw className="mx-auto h-9 w-9 animate-spin text-blue-600" />
+          <h2 className="mt-5 text-xl font-bold text-slate-900 dark:text-white">
+            Verifying your booking...
+          </h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            Please wait while we confirm your payment.
+          </p>
+        </div>
+      </main>
+    )
+  }
+
+  const finalStatus: ResultStatus =
+    status === "succeeded" && verification !== "verified"
+      ? "verification_failed"
+      : status
+
+  const result = resultConfig[finalStatus]
   const Icon = result.icon
 
-  const isSuccess = status === "succeeded"
-  const isReview = status === "review_required"
+  const isSuccess = finalStatus === "succeeded"
+  const isReview = finalStatus === "review_required"
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900 dark:bg-slate-950 dark:text-white">
@@ -152,23 +237,13 @@ function PaymentResultContent() {
 
             {/* Actions */}
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              {isSuccess ? (
-                <Link
-                  href="/dashboard/passenger"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-                >
-                  View My Bookings
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              ) : (
-                <Link
-                  href="/dashboard/passenger"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-                >
-                  My Bookings
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
+              <Link
+                href="/dashboard/passenger"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+              >
+                My Bookings
+                <ArrowRight className="h-4 w-4" />
+              </Link>
 
               <Link
                 href="/"
