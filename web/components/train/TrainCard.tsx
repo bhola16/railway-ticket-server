@@ -1,12 +1,14 @@
 "use client"
 
 import Image from "next/image"
+import { useRouter } from "next/navigation"
 import {
   ArrowRight,
   CalendarDays,
   Clock3,
   MapPin,
   TrainFront,
+  Ticket,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -66,9 +68,19 @@ function getJourneyTime(dateTime: string) {
 }
 
 export default function TrainsCard({ train }: TrainsCardProps) {
+  const router = useRouter()
+
   const availableSeats = Math.max(0, train.capacity - train.confirmedCount)
 
   const trainClasses = train.classes ?? []
+
+  const handleBooking = () => {
+    const params = new URLSearchParams({
+      trainId: train._id,
+    })
+
+    router.push(`/booking?${params.toString()}`)
+  }
 
   return (
     <Card className="group overflow-hidden rounded-2xl border border-border/70 bg-card p-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/40 hover:shadow-xl">
@@ -85,10 +97,8 @@ export default function TrainsCard({ train }: TrainsCardProps) {
           className="object-cover transition-transform duration-700 group-hover:scale-110"
         />
 
-        {/* Image Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/20" />
 
-        {/* Top Badges */}
         <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4">
           <Badge className="border-0 bg-white/95 text-gray-900 shadow-md backdrop-blur">
             <TrainFront className="mr-1 h-3.5 w-3.5 text-emerald-600" />
@@ -106,7 +116,6 @@ export default function TrainsCard({ train }: TrainsCardProps) {
           </Badge>
         </div>
 
-        {/* Train Name */}
         <div className="absolute inset-x-0 bottom-0 p-5 text-white">
           <p className="mb-1 text-xs font-medium tracking-[0.2em] text-emerald-300 uppercase">
             Bangladesh Railway
@@ -127,7 +136,6 @@ export default function TrainsCard({ train }: TrainsCardProps) {
 
       {/* Journey Details */}
       <div className="space-y-5 p-5">
-        {/* Route Timeline */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div>
             <p className="text-2xl font-bold tracking-tight">
@@ -210,6 +218,17 @@ export default function TrainsCard({ train }: TrainsCardProps) {
             </p>
           </div>
         </div>
+
+        {/* Booking Button */}
+        <button
+          type="button"
+          onClick={handleBooking}
+          disabled={availableSeats <= 0}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Ticket className="h-4 w-4" />
+          {availableSeats > 0 ? "Book Ticket" : "Sold Out"}
+        </button>
       </div>
     </Card>
   )

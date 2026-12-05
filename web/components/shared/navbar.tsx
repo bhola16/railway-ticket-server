@@ -19,7 +19,7 @@ import Link from "next/link"
 import Image from "next/image"
 
 const navLinks = [
-  { name: "Search Trains", href: "/trains" },
+  { name: " Trains", href: "/trains" },
   { name: "Popular Routes", href: "/routes" },
   { name: "How It Works", href: "/how-it-works" },
   { name: "Help", href: "/help" },

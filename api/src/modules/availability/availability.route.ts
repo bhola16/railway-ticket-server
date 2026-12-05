@@ -1,13 +1,21 @@
 import express, { type Request, type Response } from "express";
+import availabilityController from "./availability.controller.ts";
 
 export const availabilityRouter = express.Router();
 
-// Placeholder smoke routes (not yet in openapi). Responses are JSON per
-// docs/04-api-conventions §1 — API media type is application/json, never HTML.
+availabilityRouter.get("/search", availabilityController.searchSchedules);
+
+// Existing smoke-test routes
 availabilityRouter.get("/", (_req: Request, res: Response) => {
-  res.json({ status: "ok", message: "Server is available and coming by rail road." });
+  res.json({
+    status: "ok",
+    message: "Availability service is running.",
+  });
 });
 
 availabilityRouter.get("/events", (_req: Request, res: Response) => {
-  res.json({ status: "ok", message: "This is event." });
+  res.json({
+    status: "ok",
+    message: "This is event.",
+  });
 });

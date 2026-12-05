@@ -16,7 +16,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { auth } from "@/lib/auth"
-import { LayoutDashboard, Ticket, Train, TrainFront, Users } from "lucide-react"
+import { CalendarDays, LayoutDashboard, Ticket, Train, TrainFront, Users } from "lucide-react"
 import { headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -44,26 +44,53 @@ export default async function DashboardLayout({
 
   const roleLabel = roleLabels[role as keyof typeof roleLabels] ?? "Passenger"
 
+  const overviewHref =
+    role === "operator" ? "/dashboard/operator" : "/dashboard"
+
   const workspaceLinks = [
     {
       title: "Overview",
-      href: "/dashboard",
+      href: overviewHref,
       icon: LayoutDashboard,
     },
   ]
 
-  const operationLinks = [
-    {
-      title: "Bookings",
-      href: "/dashboard/bookings",
-      icon: Ticket,
-    },
-    {
-      title: "Trains",
-      href: "/dashboard/trains",
-      icon: Train,
-    },
-  ]
+  const operationLinks =
+    role === "operator"
+      ? [
+          {
+            title: "My Trains",
+            href: "/dashboard/trains",
+            icon: Train,
+          },
+          {
+            title: "Bookings",
+            href: "/dashboard/bookings",
+            icon: Ticket,
+          },
+          {
+            title: "Schedules",
+            href: "/dashboard/schedules",
+            icon: CalendarDays,
+          },
+        ]
+      : [
+          {
+            title: "Bookings",
+            href: "/dashboard/bookings",
+            icon: Ticket,
+          },
+          {
+            title: "Trains",
+            href: "/dashboard/trains",
+            icon: Train,
+          },
+          {
+            title: "Schedules",
+            href: "/dashboard/schedules",
+            icon: CalendarDays,
+          },
+        ]
 
   return (
     <SidebarProvider>
