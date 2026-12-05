@@ -16,7 +16,15 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { auth } from "@/lib/auth"
-import { CalendarDays, LayoutDashboard, Ticket, Train, TrainFront, Users } from "lucide-react"
+import {
+  CalendarDays,
+  LayoutDashboard,
+  Ticket,
+  Train,
+  TrainFront,
+  UserRound,
+  Users,
+} from "lucide-react"
 import { headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -44,19 +52,36 @@ export default async function DashboardLayout({
 
   const roleLabel = roleLabels[role as keyof typeof roleLabels] ?? "Passenger"
 
-  const overviewHref =
-    role === "operator" ? "/dashboard/operator" : "/dashboard"
+  const isPassenger = role === "passenger"
+  const isOperator = role === "operator"
+  const isAdmin = role === "admin"
 
   const workspaceLinks = [
     {
       title: "Overview",
-      href: overviewHref,
+      href: isPassenger
+        ? "/dashboard/passenger"
+        : isOperator
+          ? "/dashboard/operator"
+          : "/dashboard",
       icon: LayoutDashboard,
     },
   ]
 
-  const operationLinks =
-    role === "operator"
+  const operationLinks = isPassenger
+    ? [
+        {
+          title: "My Bookings",
+          href: "/dashboard/passenger/bookings",
+          icon: Ticket,
+        },
+        {
+          title: "My Profile",
+          href: "/profile",
+          icon: UserRound,
+        },
+      ]
+    : isOperator
       ? [
           {
             title: "My Trains",
@@ -127,7 +152,10 @@ export default async function DashboardLayout({
           </SidebarGroup>
 
           <SidebarGroup>
-            <SidebarGroupLabel>Operations</SidebarGroupLabel>
+            <SidebarGroupLabel>
+              {isPassenger ? "My Account" : "Operations"}
+            </SidebarGroupLabel>
+
             <SidebarGroupContent>
               <SidebarMenu>
                 {operationLinks.map((item) => (
@@ -144,7 +172,7 @@ export default async function DashboardLayout({
             </SidebarGroupContent>
           </SidebarGroup>
 
-          {role === "admin" && (
+          {isAdmin && (
             <SidebarGroup>
               <SidebarGroupLabel>Administration</SidebarGroupLabel>
               <SidebarGroupContent>
