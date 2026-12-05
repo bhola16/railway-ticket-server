@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input"
 
 import type { Train, TrainInput } from "@/lib/train/train-api"
+
 interface TrainFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -24,6 +25,8 @@ interface TrainFormDialogProps {
   saving: boolean
   onSubmit: (data: TrainInput) => Promise<void>
 }
+
+const DEFAULT_CLASSES = "Shovon, Shovon Chair, Snigdha, AC"
 
 const initialForm: TrainInput = {
   name: "",
@@ -44,7 +47,7 @@ export default function TrainFormDialog({
   onSubmit,
 }: TrainFormDialogProps) {
   const [formData, setFormData] = useState<TrainInput>(initialForm)
-  const [classesText, setClassesText] = useState("")
+  const [classesText, setClassesText] = useState(DEFAULT_CLASSES)
   const [imageError, setImageError] = useState(false)
 
   useEffect(() => {
@@ -64,10 +67,12 @@ export default function TrainFormDialog({
         capacity: train.capacity,
       })
 
-      setClassesText((train.classes || []).join(", "))
+      setClassesText(
+        train.classes?.length ? train.classes.join(", ") : DEFAULT_CLASSES
+      )
     } else {
       setFormData(initialForm)
-      setClassesText("")
+      setClassesText(DEFAULT_CLASSES)
     }
   }, [open, train])
 
@@ -171,7 +176,6 @@ export default function TrainFormDialog({
             <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
               <div className="space-y-2.5">
                 <label className="block text-sm font-medium">Train Name</label>
-
                 <Input
                   required
                   placeholder="e.g. Sundarban Express"
@@ -184,7 +188,6 @@ export default function TrainFormDialog({
                 <label className="block text-sm font-medium">
                   Train Number
                 </label>
-
                 <Input
                   required
                   placeholder="e.g. 726"
@@ -197,7 +200,6 @@ export default function TrainFormDialog({
 
               <div className="space-y-2.5">
                 <label className="block text-sm font-medium">Origin</label>
-
                 <Input
                   required
                   placeholder="Starting station"
@@ -210,7 +212,6 @@ export default function TrainFormDialog({
 
               <div className="space-y-2.5">
                 <label className="block text-sm font-medium">Destination</label>
-
                 <Input
                   required
                   placeholder="Final station"
@@ -235,7 +236,6 @@ export default function TrainFormDialog({
 
               <Input
                 required
-                placeholder="Shovon, Shovon Chair, Snigdha, AC"
                 value={classesText}
                 onChange={(event) => setClassesText(event.target.value)}
               />
@@ -273,7 +273,6 @@ export default function TrainFormDialog({
 
             <div className="space-y-2.5">
               <label className="block text-sm font-medium">Image URL</label>
-
               <Input
                 required
                 type="url"
@@ -310,7 +309,6 @@ export default function TrainFormDialog({
 
               <div className="min-w-0 flex-1 pt-1">
                 <p className="text-sm font-medium">Image Preview</p>
-
                 <p className="mt-1 text-xs text-muted-foreground">
                   Use a publicly accessible image URL. The image will appear on
                   the train list.
