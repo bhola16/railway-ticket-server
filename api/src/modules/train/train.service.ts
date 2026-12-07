@@ -11,8 +11,10 @@ const loadAllTrains = async (): Promise<Train[]> => {
   return trainCollection.find().toArray();
 };
 
-const loadTrainsByOperator = async (operatorId: string): Promise<Train[]> => {
-  return trainCollection.find({ createdBy: operatorId }).toArray();
+const loadTrainsByOperator = async (
+  operatorEmail: string,
+): Promise<Train[]> => {
+  return trainCollection.find({ operatorEmail }).toArray();
 };
 
 const createTrain = async (trainData: CreateTrainInput): Promise<Train> => {
@@ -34,7 +36,6 @@ const createTrain = async (trainData: CreateTrainInput): Promise<Train> => {
 
 const updateTrain = async (
   trainId: string,
-  operatorId: string,
   operatorEmail: string,
   updateData: UpdateTrainInput,
 ) => {
@@ -60,7 +61,6 @@ const updateTrain = async (
   const result = await trainCollection.findOneAndUpdate(
     {
       _id: new ObjectId(trainId),
-      createdBy: operatorId,
       operatorEmail,
     },
     {
@@ -79,18 +79,13 @@ const updateTrain = async (
   return result;
 };
 
-const deleteTrain = async (
-  trainId: string,
-  operatorId: string,
-  operatorEmail: string,
-) => {
+const deleteTrain = async (trainId: string, operatorEmail: string) => {
   if (!ObjectId.isValid(trainId)) {
     throw new Error("Invalid train ID.");
   }
 
   const result = await trainCollection.deleteOne({
     _id: new ObjectId(trainId),
-    createdBy: operatorId,
     operatorEmail,
   });
 

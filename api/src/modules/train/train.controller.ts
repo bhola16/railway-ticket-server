@@ -108,7 +108,6 @@ const updateTrain = async (req: Request, res: Response): Promise<void> => {
 
   const train = await trainService.updateTrain(
     getParamId(req.params.id),
-    req.user!.id,
     req.user!.email,
     updateData,
   );
@@ -122,11 +121,7 @@ const updateTrain = async (req: Request, res: Response): Promise<void> => {
 
 // Operator: Delete train
 const deleteTrain = async (req: Request, res: Response): Promise<void> => {
-  await trainService.deleteTrain(
-    getParamId(req.params.id),
-    req.user!.id,
-    req.user!.email,
-  );
+  await trainService.deleteTrain(getParamId(req.params.id), req.user!.email);
 
   res.send({
     success: true,

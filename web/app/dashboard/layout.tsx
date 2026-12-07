@@ -98,6 +98,11 @@ export default async function DashboardLayout({
             href: "/dashboard/schedules",
             icon: CalendarDays,
           },
+          {
+            title: "My Profile",
+            href: "/profile",
+            icon: UserRound,
+          },
         ]
       : [
           {
@@ -114,6 +119,11 @@ export default async function DashboardLayout({
             title: "Schedules",
             href: "/dashboard/schedules",
             icon: CalendarDays,
+          },
+          {
+            title: "My Profile",
+            href: "/profile",
+            icon: UserRound,
           },
         ]
 
@@ -135,6 +145,10 @@ export default async function DashboardLayout({
         <SidebarContent className="gap-0 px-2 py-4">
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+            <h2 className="px-2 py-2 text-sm font-semibold capitalize">
+              {session.user.role} Dashboard
+            </h2>
+
             <SidebarGroupContent>
               <SidebarMenu>
                 {workspaceLinks.map((item) => (

@@ -10,7 +10,7 @@ const requirePassenger = (
   next: import("express").NextFunction,
 ) => {
   if (req.user?.role !== "passenger") {
-    res.status(403).send({
+    res.status(403).json({
       success: false,
       message: "Passenger permission required.",
     });
@@ -20,8 +20,33 @@ const requirePassenger = (
   next();
 };
 
-bookingRouter.use(requireAuth, requirePassenger);
+const requireOperator = (
+  req: import("express").Request,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+) => {
+  if (req.user?.role !== "operator") {
+    res.status(403).json({
+      success: false,
+      message: "Operator permission required.",
+    });
+    return;
+  }
 
-bookingRouter.post("/", bookingController.createBooking);
-bookingRouter.get("/my", bookingController.getMyBookings);
-bookingRouter.get("/:id", bookingController.getBookingById);
+  next();
+};
+bookingRouter.use(requireAuth);
+
+// Passenger routes
+bookingRouter.post("/", requirePassenger, bookingController.createBooking);
+bookingRouter.get("/my", requirePassenger, bookingController.getMyBookings);
+
+// Operator route — must be before /:id
+bookingRouter.get(
+  "/operator",
+  requireOperator,
+  bookingController.getOperatorBookings,
+);
+
+// Passenger booking details
+bookingRouter.get("/:id", requirePassenger, bookingController.getBookingById);

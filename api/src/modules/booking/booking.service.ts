@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
+import { randomUUID } from "node:crypto";
 import { scheduleCollection } from "../schedule/schedule.model.ts";
 import { bookingCollection, type Booking } from "./booking.model.ts";
-import { randomUUID } from "node:crypto";
 
 interface CreateBookingInput {
   scheduleId: string;
@@ -181,8 +181,6 @@ const getBookingById = async (bookingId: string, passengerId: string) => {
   return booking;
 };
 
-
-
 const expirePendingBookings = async () => {
   const now = new Date();
 
@@ -250,10 +248,32 @@ const expirePendingBookings = async () => {
   return expiredCount;
 };
 
+const getOperatorBookings = async (operatorId: string) => {
+  // Find schedules created by this operator.
+  const schedules = await scheduleCollection
+    .find({ createdBy: operatorId })
+    .project({ _id: 1 })
+    .toArray();
+
+  if (schedules.length === 0) {
+    return [];
+  }
+
+  const scheduleIds = schedules.map((schedule) => schedule._id);
+
+  // Retrieve bookings associated with those schedules.
+  return bookingCollection
+    .find({
+      scheduleId: { $in: scheduleIds },
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
 
 export default {
   createBooking,
   getMyBookings,
   getBookingById,
   expirePendingBookings,
+  getOperatorBookings,
 };

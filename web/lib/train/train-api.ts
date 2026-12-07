@@ -55,15 +55,33 @@ export interface Schedule {
 }
 
 const request = async (url: string, options?: RequestInit) => {
-  const response = await fetch(url, options);
-  const result = await response.json();
+  const response = await fetch(url, options)
 
-  if (!response.ok) {
-    throw new Error(result.message || "Request failed.");
+  const contentType = response.headers.get("content-type")
+
+  if (!contentType?.includes("application/json")) {
+    const responseText = await response.text()
+
+    console.error("Non-JSON API response:", {
+      url,
+      status: response.status,
+      response: responseText.slice(0, 300),
+    })
+
+    throw new Error(
+      `Server returned an unexpected response (${response.status}). Check the API endpoint.`
+    )
   }
 
-  return result;
-};
+  const result = await response.json()
+
+  if (!response.ok) {
+    throw new Error(result.message || "Request failed.")
+  }
+
+  return result
+}
+
 
 // Get all permanent train records
 export const getAllTrains = async () => {

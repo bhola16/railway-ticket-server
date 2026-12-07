@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
 import router from "./routes/index.ts";
+import errorHandler from "./middleware/error.middleware.ts";
 
 const app: Express = express();
 
@@ -23,4 +24,5 @@ app.get("/", (_req: Request, res: Response) => {
   res.send("Hello Railway..!");
 });
 
+app.use(errorHandler);
 export default app;

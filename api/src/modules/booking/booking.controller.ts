@@ -88,8 +88,40 @@ const getBookingById = async (req: Request, res: Response) => {
   }
 };
 
+// Operator: retrieve bookings for the operator's own schedules.
+const getOperatorBookings = async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      res.status(401).send({
+        success: false,
+        message: "Unauthorized. Please sign in.",
+      });
+      return;
+    }
+
+    const bookings = await bookingService.getOperatorBookings(req.user.id);
+
+    res.status(200).send({
+      success: true,
+      total: bookings.length,
+      data: bookings,
+    });
+  } catch (error) {
+    console.error("Get operator bookings error:", error);
+
+    res.status(500).send({
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to retrieve operator bookings.",
+    });
+  }
+};
+
 export default {
   createBooking,
   getMyBookings,
   getBookingById,
+  getOperatorBookings,
 };
