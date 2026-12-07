@@ -569,7 +569,7 @@ export default function OperatorSchedulesPage() {
                       variant="outline"
                       onClick={() =>
                         router.push(
-                          `/dashboard/operator/schedules/${schedule._id}/bookings`
+                          `/dashboard/schedules/${schedule._id}/bookings`
                         )
                       }
                     >

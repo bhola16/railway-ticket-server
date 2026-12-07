@@ -95,9 +95,10 @@ const getPaymentStatusVariant = (
 
 export default function ScheduleBookingsPage() {
   const params = useParams<{ id: string }>()
-  const router = useRouter()
   const scheduleId = params.id
 
+  
+  const router = useRouter()
   const [schedule, setSchedule] = useState<ScheduleWithBookingSummary | null>(
     null
   )
@@ -331,6 +332,8 @@ export default function ScheduleBookingsPage() {
     </div>
   )
 }
+
+
 
 function SummaryCard({ title, value }: { title: string; value: number }) {
   return (
