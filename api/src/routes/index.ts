@@ -5,7 +5,12 @@ import { paymentRouter } from "../modules/payment/payment.routes.ts";
 import { scheduleRouter } from "../modules/schedule/schedule.routes.ts";
 import { trainRouter } from "../modules/train/train.routes.ts";
 import { userRouter } from "../modules/user/user.routes.ts";
+import { adminRouter } from "../modules/admin/admin.route.ts";
+
 const router = Router();
+
+
+router.use("/admin", adminRouter);
 
 router.use("/trains", trainRouter);
 router.use("/payments", paymentRouter);

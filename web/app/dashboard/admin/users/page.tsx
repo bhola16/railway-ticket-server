@@ -38,8 +38,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { getAllUsers, updateUserRole } from "@/lib/user/user-api"
+
 import { toast } from "sonner"
+import { getAllUsers, updateUserRole } from "@/lib/admin/user/user-api"
 
 type UserRole = "passenger" | "operator" | "admin"
 

@@ -2,6 +2,7 @@ import { toast } from "sonner"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL
 
+
 export const getAllUsers = async () => {
   if (!API_URL) {
     toast.error("API URL is not configured.")
@@ -9,7 +10,7 @@ export const getAllUsers = async () => {
   }
 
   try {
-    const response = await fetch(`${API_URL}/users`, {
+    const response = await fetch(`${API_URL}/admin/users`, {
       method: "GET",
       credentials: "include",
       headers: {
@@ -41,7 +42,7 @@ export const updateUserRole = async (
   }
 
   try {
-    const response = await fetch(`${API_URL}/users/${userId}/role`, {
+    const response = await fetch(`${API_URL}/admin/users/${userId}/role`, {
       method: "PATCH",
       credentials: "include",
       headers: {
@@ -63,3 +64,4 @@ export const updateUserRole = async (
     return null
   }
 }
+
