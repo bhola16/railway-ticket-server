@@ -21,6 +21,12 @@ const requireOperator = (
 
 scheduleRouter.use(requireAuth, requireOperator);
 
+scheduleRouter.get(
+  "/booking-summary",
+  scheduleController.getScheduleBookingSummary,
+);
+scheduleRouter.get("/:id/bookings", scheduleController.getScheduleBookings);
+
 scheduleRouter.get("/my", scheduleController.getMySchedules);
 scheduleRouter.post("/", scheduleController.createSchedule);
 scheduleRouter.patch("/:id", scheduleController.updateSchedule);

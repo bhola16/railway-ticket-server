@@ -39,6 +39,38 @@ export interface Schedule {
   updatedAt: string
 }
 
+export interface ScheduleBookingSummary {
+  totalBookings: number
+  confirmed: number
+  pending: number
+  expired: number
+  cancelled: number
+}
+
+export interface ScheduleWithBookingSummary extends Schedule {
+  bookingSummary: ScheduleBookingSummary
+}
+
+export interface ScheduleBooking {
+  _id: string
+  bookingReference: string
+  passengerName: string
+  passengerEmail: string
+  journeyDate: string
+  departureTime: string
+  arrivalTime: string
+  className: string
+  seatCount: number
+  fare: {
+    unitAmountMinor: number
+    totalAmountMinor: number
+    currency: "BDT"
+  }
+  bookingStatus: string
+  paymentStatus: string
+  createdAt: string
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -88,5 +120,26 @@ export async function updateSchedule(
 export async function deleteSchedule(scheduleId: string) {
   return request<{ message: string }>(`/${scheduleId}`, {
     method: "DELETE",
+  })
+}
+
+
+export async function getScheduleBookingSummary() {
+  return request<{
+    success: boolean
+    total: number
+    data: ScheduleWithBookingSummary[]
+  }>("/booking-summary", {
+    method: "GET",
+  })
+}
+
+export async function getScheduleBookings(scheduleId: string) {
+  return request<{
+    success: boolean
+    total: number
+    data: ScheduleBooking[]
+  }>(`/${scheduleId}/bookings`, {
+    method: "GET",
   })
 }

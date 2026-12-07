@@ -1,28 +1,34 @@
+
 "use client"
 
 import {
   CalendarDays,
+  CheckCircle2,
   Clock,
+  Eye,
+  Hourglass,
   Loader2,
+  Pencil,
   Plus,
+  Ticket,
   TrainFront,
   Trash2,
-  Pencil,
 } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import { authClient } from "@/lib/auth-client"
-import { getAllTrains } from "@/lib/train/train-api"
 import {
   createSchedule,
-  getMySchedules,
-  updateSchedule,
   deleteSchedule,
-  type Schedule,
+  getScheduleBookingSummary,
+  updateSchedule,
   type ScheduleClassInput,
   type ScheduleInput,
+  type ScheduleWithBookingSummary,
 } from "@/lib/schedule/schedule-api"
+import { getAllTrains } from "@/lib/train/train-api"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -88,21 +94,31 @@ function formatTime(value: string) {
   return `${displayHours}:${String(minutes).padStart(2, "0")} ${period}`
 }
 
+function formatCurrency(amountMinor: number) {
+  return `৳${(amountMinor / 100).toLocaleString("en-BD", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+}
+
 export default function OperatorSchedulesPage() {
-  const { data: session, isPending: sessionLoading } = authClient.useSession()
+  const router = useRouter()
+
+  const { data: session, isPending: sessionLoading } =
+    authClient.useSession()
 
   const operatorEmail = session?.user?.email?.toLowerCase()
 
   const [trains, setTrains] = useState<Train[]>([])
-  const [schedules, setSchedules] = useState<Schedule[]>([])
+  const [schedules, setSchedules] = useState<ScheduleWithBookingSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null)
-  const [deletingSchedule, setDeletingSchedule] = useState<Schedule | null>(
-    null
-  )
+  const [editingSchedule, setEditingSchedule] =
+    useState<ScheduleWithBookingSummary | null>(null)
+  const [deletingSchedule, setDeletingSchedule] =
+    useState<ScheduleWithBookingSummary | null>(null)
 
   const [formData, setFormData] = useState({
     trainId: "",
@@ -126,11 +142,12 @@ export default function OperatorSchedulesPage() {
 
       const [trainResult, scheduleResult] = await Promise.all([
         getAllTrains(),
-        getMySchedules(),
+        getScheduleBookingSummary(),
       ])
 
       const operatorTrains: Train[] = (trainResult.data || []).filter(
-        (train: Train) => train.operatorEmail?.toLowerCase() === operatorEmail
+        (train: Train) =>
+          train.operatorEmail?.toLowerCase() === operatorEmail
       )
 
       setTrains(operatorTrains)
@@ -150,10 +167,27 @@ export default function OperatorSchedulesPage() {
     }
   }, [sessionLoading, loadData])
 
-  const selectedTrain = trains.find((train) => train._id === formData.trainId)
+  const selectedTrain = trains.find(
+    (train) => train._id === formData.trainId
+  )
 
   const totalCapacity = classes.reduce(
     (total, item) => total + (Number(item.capacity) || 0),
+    0
+  )
+
+  const totalBookings = schedules.reduce(
+    (total, schedule) => total + schedule.bookingSummary.totalBookings,
+    0
+  )
+
+  const totalConfirmed = schedules.reduce(
+    (total, schedule) => total + schedule.bookingSummary.confirmed,
+    0
+  )
+
+  const totalPending = schedules.reduce(
+    (total, schedule) => total + schedule.bookingSummary.pending,
     0
   )
 
@@ -171,7 +205,7 @@ export default function OperatorSchedulesPage() {
     setDialogOpen(true)
   }
 
-  const openEditDialog = (schedule: Schedule) => {
+  const openEditDialog = (schedule: ScheduleWithBookingSummary) => {
     setEditingSchedule(schedule)
 
     setFormData({
@@ -217,7 +251,9 @@ export default function OperatorSchedulesPage() {
     setClasses((previous) => previous.filter((_, i) => i !== index))
   }
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault()
 
     if (!selectedTrain) {
@@ -265,7 +301,6 @@ export default function OperatorSchedulesPage() {
       return
     }
 
-    // Do not reduce a class capacity below its already booked seats.
     if (editingSchedule) {
       for (const oldClass of editingSchedule.classes) {
         const updatedClass = classes.find(
@@ -288,21 +323,28 @@ export default function OperatorSchedulesPage() {
 
     const scheduleData: ScheduleInput = {
       ...formData,
-      classes: classes.map((item): ScheduleClassInput => ({
-        name: item.name.trim(),
-        fare: {
-          amountMinor: Math.round(Number(item.fare) * 100),
-          currency: "BDT",
-        },
-        capacity: Number(item.capacity),
-      })),
+      classes: classes.map(
+        (item): ScheduleClassInput => ({
+          name: item.name.trim(),
+          fare: {
+            amountMinor: Math.round(Number(item.fare) * 100),
+            currency: "BDT",
+          },
+          capacity: Number(item.capacity),
+        })
+      ),
     }
 
     try {
       setSaving(true)
 
       if (editingSchedule) {
-        await updateSchedule(editingSchedule._id, scheduleData)
+        await updateSchedule(editingSchedule._id, {
+          journeyDate: scheduleData.journeyDate,
+          departureTime: scheduleData.departureTime,
+          arrivalTime: scheduleData.arrivalTime,
+          classes: scheduleData.classes,
+        })
         toast.success("Schedule updated successfully.")
       } else {
         await createSchedule(scheduleData)
@@ -331,7 +373,6 @@ export default function OperatorSchedulesPage() {
 
     try {
       setSaving(true)
-
       await deleteSchedule(deletingSchedule._id)
 
       toast.success("Schedule deleted successfully.")
@@ -357,34 +398,26 @@ export default function OperatorSchedulesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Schedule Management
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create and manage journey schedules for your trains.
+            Manage your train schedules and passenger bookings.
           </p>
         </div>
 
-        <Button
-          onClick={openDialog}
-          disabled={trains.length === 0}
-          className="w-fit"
-        >
+        <Button onClick={openDialog} disabled={trains.length === 0}>
           <Plus className="mr-2 h-4 w-4" />
           Create Schedule
         </Button>
       </div>
 
-      {/* Statistics */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardContent className="flex items-center gap-4 p-5">
-            <div className="rounded-lg bg-primary/10 p-3">
-              <CalendarDays className="h-6 w-6 text-primary" />
-            </div>
+            <CalendarDays className="h-6 w-6 text-primary" />
             <div>
               <p className="text-sm text-muted-foreground">Total Schedules</p>
               <p className="text-2xl font-bold">{schedules.length}</p>
@@ -394,23 +427,50 @@ export default function OperatorSchedulesPage() {
 
         <Card>
           <CardContent className="flex items-center gap-4 p-5">
-            <div className="rounded-lg bg-primary/10 p-3">
-              <TrainFront className="h-6 w-6 text-primary" />
-            </div>
+            <TrainFront className="h-6 w-6 text-primary" />
             <div>
               <p className="text-sm text-muted-foreground">My Trains</p>
               <p className="text-2xl font-bold">{trains.length}</p>
             </div>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardContent className="flex items-center gap-4 p-5">
+            <Ticket className="h-6 w-6 text-primary" />
+            <div>
+              <p className="text-sm text-muted-foreground">Total Bookings</p>
+              <p className="text-2xl font-bold">{totalBookings}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-center gap-4 p-5">
+            <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+            <div>
+              <p className="text-sm text-muted-foreground">Confirmed</p>
+              <p className="text-2xl font-bold">{totalConfirmed}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-center gap-4 p-5">
+            <Hourglass className="h-6 w-6 text-amber-600" />
+            <div>
+              <p className="text-sm text-muted-foreground">Pending</p>
+              <p className="text-2xl font-bold">{totalPending}</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Schedule list */}
       <Card>
         <CardHeader>
           <CardTitle>My Schedules</CardTitle>
           <p className="text-sm text-muted-foreground">
-            All journey schedules created by your account.
+            Booking statistics and journey details for each schedule.
           </p>
         </CardHeader>
 
@@ -422,7 +482,6 @@ export default function OperatorSchedulesPage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 Create a schedule to publish a journey for a specific date.
               </p>
-
               {trains.length > 0 && (
                 <Button onClick={openDialog} className="mt-4">
                   <Plus className="mr-2 h-4 w-4" />
@@ -438,16 +497,12 @@ export default function OperatorSchedulesPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold">{schedule.trainName}</h3>
-                        <Badge variant="secondary">
-                          #{schedule.trainNumber}
-                        </Badge>
+                        <Badge variant="secondary">#{schedule.trainNumber}</Badge>
                       </div>
-
                       <p className="mt-1 text-sm text-muted-foreground">
                         {schedule.origin} → {schedule.destination}
                       </p>
                     </div>
-
                     <Badge variant="outline">
                       {formatDate(schedule.journeyDate)}
                     </Badge>
@@ -456,43 +511,72 @@ export default function OperatorSchedulesPage() {
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <div className="flex items-center gap-2 text-sm">
                       <Clock className="h-4 w-4 text-muted-foreground" />
-                      <span>
-                        Departure:{" "}
-                        <strong>{formatTime(schedule.departureTime)}</strong>
-                      </span>
+                      Departure: <strong>{formatTime(schedule.departureTime)}</strong>
                     </div>
-
                     <div className="flex items-center gap-2 text-sm">
                       <Clock className="h-4 w-4 text-muted-foreground" />
-                      <span>
-                        Arrival:{" "}
-                        <strong>{formatTime(schedule.arrivalTime)}</strong>
-                      </span>
+                      Arrival: <strong>{formatTime(schedule.arrivalTime)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-5">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Total Bookings</p>
+                      <p className="mt-1 text-lg font-bold">
+                        {schedule.bookingSummary.totalBookings}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Confirmed</p>
+                      <p className="mt-1 font-semibold text-emerald-600">
+                        {schedule.bookingSummary.confirmed}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Pending</p>
+                      <p className="mt-1 font-semibold text-amber-600">
+                        {schedule.bookingSummary.pending}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Expired</p>
+                      <p className="mt-1 font-semibold">
+                        {schedule.bookingSummary.expired}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Cancelled</p>
+                      <p className="mt-1 font-semibold text-destructive">
+                        {schedule.bookingSummary.cancelled}
+                      </p>
                     </div>
                   </div>
 
                   <div className="mt-4 border-t pt-3">
                     <p className="mb-2 text-sm font-medium">Seat Classes</p>
-
                     <div className="flex flex-wrap gap-2">
                       {schedule.classes.map((item) => (
-                        <Badge
-                          key={item.name}
-                          variant="secondary"
-                          className="px-3 py-1"
-                        >
-                          {item.name}: ৳
-                          {(item.fare.amountMinor / 100).toLocaleString(
-                            "en-BD"
-                          )}{" "}
-                          · {item.capacity - item.bookedCount} seats left
+                        <Badge key={item.name} variant="secondary" className="px-3 py-1">
+                          {item.name}: {formatCurrency(item.fare.amountMinor)} ·{" "}
+                          {item.capacity - item.bookedCount} seats left
                         </Badge>
                       ))}
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="mt-4 flex justify-end gap-2 border-t pt-3">
+                  <div className="mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        router.push(
+                          `/dashboard/operator/schedules/${schedule._id}/bookings`
+                        )
+                      }
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Bookings
+                    </Button>
+
                     <Button
                       variant="outline"
                       size="sm"
@@ -518,7 +602,6 @@ export default function OperatorSchedulesPage() {
         </CardContent>
       </Card>
 
-      {/* Create / Edit Schedule Dialog */}
       <Dialog
         open={dialogOpen}
         onOpenChange={(open) => {
@@ -531,13 +614,10 @@ export default function OperatorSchedulesPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {editingSchedule
-                ? "Edit Train Schedule"
-                : "Create Train Schedule"}
+              {editingSchedule ? "Edit Train Schedule" : "Create Train Schedule"}
             </DialogTitle>
             <DialogDescription>
-              Set a journey date, departure time, arrival time, and seat
-              classes.
+              Set a journey date, departure time, arrival time, and seat classes.
             </DialogDescription>
           </DialogHeader>
 
@@ -549,7 +629,6 @@ export default function OperatorSchedulesPage() {
 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Select Train</label>
-
                 <select
                   required
                   disabled={!!editingSchedule}
@@ -565,8 +644,7 @@ export default function OperatorSchedulesPage() {
                   <option value="">Choose a train</option>
                   {trains.map((train) => (
                     <option key={train._id} value={train._id}>
-                      {train.name} ({train.trainNumber}) — {train.origin} to{" "}
-                      {train.destination}
+                      {train.name} ({train.trainNumber}) — {train.origin} to {train.destination}
                     </option>
                   ))}
                 </select>
@@ -585,6 +663,10 @@ export default function OperatorSchedulesPage() {
                     required
                     type="date"
                     min={getToday()}
+                    disabled={
+                      !!editingSchedule &&
+                      editingSchedule.bookingSummary.totalBookings > 0
+                    }
                     value={formData.journeyDate}
                     onChange={(event) =>
                       setFormData((previous) => ({
@@ -593,6 +675,12 @@ export default function OperatorSchedulesPage() {
                       }))
                     }
                   />
+                  {editingSchedule &&
+                    editingSchedule.bookingSummary.totalBookings > 0 && (
+                      <p className="text-xs text-amber-600">
+                        Journey date cannot be changed because this schedule has bookings.
+                      </p>
+                    )}
                 </div>
 
                 <div className="space-y-2">
@@ -627,8 +715,7 @@ export default function OperatorSchedulesPage() {
               </div>
 
               <p className="text-xs text-muted-foreground">
-                All journey times use Asia/Dhaka time. Arrival may be on the
-                following day for overnight journeys.
+                All journey times use Asia/Dhaka time. Arrival may be on the following day for overnight journeys.
               </p>
             </section>
 
@@ -640,13 +727,7 @@ export default function OperatorSchedulesPage() {
                     Configure fares and seat capacity for each class.
                   </p>
                 </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={addClass}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={addClass}>
                   <Plus className="mr-1 h-4 w-4" />
                   Add Class
                 </Button>
@@ -663,9 +744,7 @@ export default function OperatorSchedulesPage() {
                       required
                       placeholder="e.g. Shovon"
                       value={item.name}
-                      onChange={(event) =>
-                        updateClass(index, "name", event.target.value)
-                      }
+                      onChange={(event) => updateClass(index, "name", event.target.value)}
                     />
                   </div>
 
@@ -678,9 +757,7 @@ export default function OperatorSchedulesPage() {
                       step="0.01"
                       placeholder="500"
                       value={item.fare}
-                      onChange={(event) =>
-                        updateClass(index, "fare", event.target.value)
-                      }
+                      onChange={(event) => updateClass(index, "fare", event.target.value)}
                     />
                   </div>
 
@@ -693,9 +770,7 @@ export default function OperatorSchedulesPage() {
                       step="1"
                       placeholder="30"
                       value={item.capacity}
-                      onChange={(event) =>
-                        updateClass(index, "capacity", event.target.value)
-                      }
+                      onChange={(event) => updateClass(index, "capacity", event.target.value)}
                     />
                   </div>
 
@@ -715,9 +790,7 @@ export default function OperatorSchedulesPage() {
               ))}
 
               <div className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm">
-                <span className="text-muted-foreground">
-                  Total allocated seats
-                </span>
+                <span className="text-muted-foreground">Total allocated seats</span>
                 <strong>
                   {totalCapacity}
                   {selectedTrain ? ` / ${selectedTrain.capacity}` : ""}
@@ -740,7 +813,6 @@ export default function OperatorSchedulesPage() {
               >
                 Cancel
               </Button>
-
               <Button
                 type="submit"
                 disabled={
@@ -757,7 +829,6 @@ export default function OperatorSchedulesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
       <Dialog
         open={!!deletingSchedule}
         onOpenChange={(open) => {
@@ -782,7 +853,6 @@ export default function OperatorSchedulesPage() {
             >
               Cancel
             </Button>
-
             <Button
               variant="destructive"
               disabled={saving}

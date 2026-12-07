@@ -7,6 +7,37 @@ const getMySchedules = async (req: Request, res: Response): Promise<void> => {
   res.send({ data: schedules });
 };
 
+const getScheduleBookingSummary = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const schedules = await scheduleService.getScheduleBookingSummary(
+    req.user!.id,
+  );
+
+  res.send({
+    success: true,
+    total: schedules.length,
+    data: schedules,
+  });
+};
+
+const getScheduleBookings = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const bookings = await scheduleService.getScheduleBookings(
+    req.params.id as string,
+    req.user!.id,
+  );
+
+  res.send({
+    success: true,
+    total: bookings.length,
+    data: bookings,
+  });
+};
+
 const createSchedule = async (req: Request, res: Response): Promise<void> => {
   const schedule = await scheduleService.createSchedule(
     req.body,
@@ -43,6 +74,8 @@ const deleteSchedule = async (req: Request, res: Response): Promise<void> => {
 
 export default {
   getMySchedules,
+  getScheduleBookingSummary,
+  getScheduleBookings,
   createSchedule,
   updateSchedule,
   deleteSchedule,

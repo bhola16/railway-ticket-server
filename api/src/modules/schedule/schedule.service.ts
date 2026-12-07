@@ -1,11 +1,11 @@
 import { ObjectId } from "mongodb";
+import { bookingCollection } from "../booking/booking.model.ts";
 import { trainCollection } from "../train/train.model.ts";
 import {
   scheduleCollection,
   type Schedule,
   type ScheduleClass,
 } from "./schedule.model.ts";
-
 interface CreateScheduleInput {
   trainId: string;
   journeyDate: string;
@@ -202,6 +202,22 @@ const updateSchedule = async (
     throw new Error("Schedule not found or unauthorized.");
   }
 
+  // Prevent changing journey date after bookings exist.
+  if (
+    input.journeyDate !== undefined &&
+    input.journeyDate !== existing.journeyDate
+  ) {
+    const hasBookings = await bookingCollection.findOne({
+      scheduleId: existing._id,
+    });
+
+    if (hasBookings) {
+      throw new Error(
+        "Cannot change journey date because this schedule already has bookings.",
+      );
+    }
+  }
+
   if (input.journeyDate !== undefined) {
     validateDate(input.journeyDate);
   }
@@ -331,8 +347,93 @@ const deleteSchedule = async (scheduleId: string, operatorId: string) => {
   return result;
 };
 
+// Get booking statistics for all schedules owned by an operator
+const getScheduleBookingSummary = async (operatorId: string) => {
+  const schedules = await getOperatorSchedules(operatorId);
+
+  if (schedules.length === 0) {
+    return [];
+  }
+
+  const scheduleIds = schedules.map((schedule) => schedule._id!);
+
+  const bookingStats = await bookingCollection
+    .aggregate([
+      {
+        $match: {
+          scheduleId: { $in: scheduleIds },
+        },
+      },
+      {
+        $group: {
+          _id: "$scheduleId",
+          totalBookings: { $sum: 1 },
+          confirmed: {
+            $sum: {
+              $cond: [{ $eq: ["$bookingStatus", "CONFIRMED"] }, 1, 0],
+            },
+          },
+          pending: {
+            $sum: {
+              $cond: [{ $eq: ["$bookingStatus", "PENDING_PAYMENT"] }, 1, 0],
+            },
+          },
+          expired: {
+            $sum: {
+              $cond: [{ $eq: ["$bookingStatus", "EXPIRED"] }, 1, 0],
+            },
+          },
+          cancelled: {
+            $sum: {
+              $cond: [{ $eq: ["$bookingStatus", "CANCELLED"] }, 1, 0],
+            },
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  const statsMap = new Map(
+    bookingStats.map((item) => [item._id.toString(), item]),
+  );
+
+  return schedules.map((schedule) => ({
+    ...schedule,
+    bookingSummary: statsMap.get(schedule._id!.toString()) ?? {
+      totalBookings: 0,
+      confirmed: 0,
+      pending: 0,
+      expired: 0,
+      cancelled: 0,
+    },
+  }));
+};
+
+// Get individual bookings for one operator-owned schedule
+const getScheduleBookings = async (scheduleId: string, operatorId: string) => {
+  if (!ObjectId.isValid(scheduleId)) {
+    throw new Error("Invalid schedule ID.");
+  }
+
+  const schedule = await scheduleCollection.findOne({
+    _id: new ObjectId(scheduleId),
+    createdBy: operatorId,
+  });
+
+  if (!schedule) {
+    throw new Error("Schedule not found or unauthorized.");
+  }
+
+  return bookingCollection
+    .find({ scheduleId: new ObjectId(scheduleId) })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
+
 export default {
   getOperatorSchedules,
+  getScheduleBookingSummary,
+  getScheduleBookings,
   createSchedule,
   updateSchedule,
   deleteSchedule,
