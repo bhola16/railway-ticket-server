@@ -17,7 +17,9 @@ import {
 } from "@/components/ui/sidebar"
 import { auth } from "@/lib/auth"
 import {
+  BarChart3,
   CalendarDays,
+  CreditCard,
   LayoutDashboard,
   Ticket,
   Train,
@@ -63,7 +65,7 @@ export default async function DashboardLayout({
         ? "/dashboard/passenger"
         : isOperator
           ? "/dashboard/operator"
-          : "/dashboard",
+          : "/dashboard/admin",
       icon: LayoutDashboard,
     },
   ]
@@ -106,19 +108,34 @@ export default async function DashboardLayout({
         ]
       : [
           {
-            title: "Bookings",
-            href: "/dashboard/bookings",
-            icon: Ticket,
+            title: "Users & Role",
+            href: "/dashboard/admin/users",
+            icon: Users,
           },
           {
             title: "Trains",
-            href: "/dashboard/trains",
+            href: "/dashboard/admin/trains",
             icon: Train,
           },
           {
             title: "Schedules",
-            href: "/dashboard/schedules",
+            href: "/dashboard/admin/schedules",
             icon: CalendarDays,
+          },
+          {
+            title: "Bookings",
+            href: "/dashboard/admin/bookings",
+            icon: Ticket,
+          },
+          {
+            title: "Payments",
+            href: "/dashboard/admin/payments",
+            icon: CreditCard,
+          },
+          {
+            title: "Reports & Analytics",
+            href: "/dashboard/admin/analytics",
+            icon: BarChart3,
           },
           {
             title: "My Profile",
@@ -128,25 +145,35 @@ export default async function DashboardLayout({
         ]
 
   return (
-    <SidebarProvider>
-      <Sidebar>
-        <SidebarHeader className="border-b p-4">
+    <SidebarProvider
+      style={
+        {
+          "--sidebar-width": "14rem",
+          "--sidebar-width-icon": "3.5rem",
+        } as React.CSSProperties
+      }
+    >
+      <Sidebar className="z-40">
+        <SidebarHeader className="mt-20 flex flex-row items-center justify-between border-b p-3">
           <Link href="/" className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
               <TrainFront size={21} />
             </div>
 
-            <span className="text-xl font-extrabold">
+            <span className="text-lg font-extrabold">
               Rail<span className="text-emerald-600">bondhu</span>
             </span>
           </Link>
+
+          <SidebarTrigger />
         </SidebarHeader>
 
-        <SidebarContent className="gap-0 px-2 py-4">
+        <SidebarContent className="gap-0 px-2 py-2">
           <SidebarGroup>
             <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+
             <h2 className="px-2 py-2 text-sm font-semibold capitalize">
-              {session.user.role} Dashboard
+              {role} Dashboard
             </h2>
 
             <SidebarGroupContent>
@@ -167,7 +194,11 @@ export default async function DashboardLayout({
 
           <SidebarGroup>
             <SidebarGroupLabel>
-              {isPassenger ? "My Account" : "Operations"}
+              {isPassenger
+                ? "My Account"
+                : isOperator
+                  ? "Operations"
+                  : "Administration"}
             </SidebarGroupLabel>
 
             <SidebarGroupContent>
@@ -185,24 +216,6 @@ export default async function DashboardLayout({
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-
-          {isAdmin && (
-            <SidebarGroup>
-              <SidebarGroupLabel>Administration</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip="Users & Roles">
-                      <Link href="/dashboard/users">
-                        <Users />
-                        <span>Users & Roles</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
         </SidebarContent>
 
         <SidebarFooter className="border-t p-4">
@@ -211,14 +224,9 @@ export default async function DashboardLayout({
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset className="min-w-0">
-        <header className="flex h-16 items-center gap-3 border-b px-4">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-5" />
-          <h1 className="font-semibold">Railbondhu Dashboard</h1>
-        </header>
-
-        <main className="min-h-[calc(100vh-4rem)] min-w-0 bg-background p-4 sm:p-6">
+      <SidebarInset className="relative z-0 min-w-0">
+        <SidebarTrigger />
+        <main className="min-h-[calc(100vh-1rem)] min-w-0 bg-background p-2 sm:p-4">
           {children}
         </main>
 
