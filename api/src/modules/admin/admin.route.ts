@@ -24,3 +24,31 @@ adminRouter.patch(
   requireAdmin,
   adminController.updateUserRole,
 );
+
+adminRouter.get(
+  "/trains",
+  requireAuth,
+  requireAdmin,
+  adminController.getAllTrains,
+);
+
+adminRouter.delete(
+  "/trains/:trainId",
+  requireAuth,
+  requireAdmin,
+  adminController.deleteTrain,
+);
+
+adminRouter.patch(
+  "/trains/:trainId/assign",
+  requireAuth,
+  requireAdmin,
+  adminController.assignTrainToOperator,
+);
+
+adminRouter.get(
+  "/trains/:trainId/availability",
+  requireAuth,
+  requireAdmin,
+  adminController.getTrainAvailability,
+);

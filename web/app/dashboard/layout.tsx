@@ -1,5 +1,10 @@
 import { Footer } from "@/components/shared/footer"
-import { Separator } from "@/components/ui/separator"
+
+import {
+  DashboardSidebarHeader,
+  DashboardSidebarTrigger,
+} from "@/components/dashboard/sidebar-header"
+
 import {
   Sidebar,
   SidebarContent,
@@ -7,15 +12,15 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
 } from "@/components/ui/sidebar"
+
 import { auth } from "@/lib/auth"
+
 import {
   BarChart3,
   CalendarDays,
@@ -23,10 +28,10 @@ import {
   LayoutDashboard,
   Ticket,
   Train,
-  TrainFront,
   UserRound,
   Users,
 } from "lucide-react"
+
 import { headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -56,7 +61,6 @@ export default async function DashboardLayout({
 
   const isPassenger = role === "passenger"
   const isOperator = role === "operator"
-  const isAdmin = role === "admin"
 
   const workspaceLinks = [
     {
@@ -154,19 +158,7 @@ export default async function DashboardLayout({
       }
     >
       <Sidebar className="z-40">
-        <SidebarHeader className="mt-20 flex flex-row items-center justify-between border-b p-3">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
-              <TrainFront size={21} />
-            </div>
-
-            <span className="text-lg font-extrabold">
-              Rail<span className="text-emerald-600">bondhu</span>
-            </span>
-          </Link>
-
-          <SidebarTrigger />
-        </SidebarHeader>
+        <DashboardSidebarHeader />
 
         <SidebarContent className="gap-0 px-2 py-2">
           <SidebarGroup>
@@ -225,7 +217,8 @@ export default async function DashboardLayout({
       </Sidebar>
 
       <SidebarInset className="relative z-0 min-w-0">
-        <SidebarTrigger />
+        <DashboardSidebarTrigger />
+
         <main className="min-h-[calc(100vh-1rem)] min-w-0 bg-background p-2 sm:p-4">
           {children}
         </main>

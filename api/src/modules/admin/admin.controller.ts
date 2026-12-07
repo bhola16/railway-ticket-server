@@ -1,11 +1,7 @@
-
 import type { Request, Response } from "express";
 import adminService from "./admin.service.ts";
 
-const getAdminOverview = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+const getAdminOverview = async (req: Request, res: Response): Promise<void> => {
   try {
     const overview = await adminService.getAdminOverview();
 
@@ -24,10 +20,7 @@ const getAdminOverview = async (
   }
 };
 
-const getAllUsers = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+const getAllUsers = async (req: Request, res: Response): Promise<void> => {
   try {
     const search = String(req.query.search ?? "");
     const role = String(req.query.role ?? "");
@@ -48,8 +41,6 @@ const getAllUsers = async (
     });
   }
 };
-
-
 
 const updateUserRole = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -106,10 +97,133 @@ const updateUserRole = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+const getAllTrains = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const search = String(req.query.search || "");
 
+    const trains = await adminService.getAllTrains(search);
+
+    res.status(200).json({
+      success: true,
+      data: trains,
+      message: "Trains fetched successfully.",
+    });
+  } catch (error) {
+    console.error("Get all trains error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch trains.",
+    });
+  }
+};
+
+const deleteTrain = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const trainId = Array.isArray(req.params.trainId)
+      ? req.params.trainId[0]
+      : req.params.trainId;
+
+    const result = await adminService.deleteTrain(trainId);
+
+    if (!result.success) {
+      res.status(400).json({
+        success: false,
+        message: result.message,
+      });
+      return;
+    }
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error("Delete train error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete train.",
+    });
+  }
+};
+const assignTrainToOperator = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const trainId = Array.isArray(req.params.trainId)
+      ? req.params.trainId[0]
+      : req.params.trainId;
+
+    const { operatorId } = req.body;
+
+    if (!operatorId) {
+      res.status(400).json({
+        success: false,
+        message: "Operator ID is required.",
+      });
+      return;
+    }
+
+    const result = await adminService.assignTrainToOperator(
+      trainId,
+      operatorId,
+    );
+
+    if (!result.success) {
+      res.status(400).json(result);
+      return;
+    }
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error("Assign train error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to assign train.",
+    });
+  }
+};
+
+const getTrainAvailability = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const trainId = Array.isArray(req.params.trainId)
+      ? req.params.trainId[0]
+      : req.params.trainId;
+
+    const availability = await adminService.getTrainAvailability(trainId);
+
+    if (!availability) {
+      res.status(404).json({
+        success: false,
+        message: "Train not found.",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: availability,
+      message: "Train availability fetched successfully.",
+    });
+  } catch (error) {
+    console.error("Get train availability error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch train availability.",
+    });
+  }
+};
 
 export default {
   getAdminOverview,
   getAllUsers,
   updateUserRole,
+  getAllTrains,
+  deleteTrain,
+  assignTrainToOperator,
+  getTrainAvailability,
 };

@@ -1,5 +1,6 @@
 import { ObjectId, type Document } from "mongodb";
 import { db } from "../../config/db.ts";
+
 interface AdminUser extends Document {
   _id: ObjectId;
   name: string;
@@ -182,8 +183,156 @@ const updateUserRole = async (
   );
 };
 
+const getAllTrains = async (search = "") => {
+  const filter: Record<string, unknown> = {};
+
+  if (search.trim()) {
+    const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    filter.$or = [
+      { name: { $regex: escapedSearch, $options: "i" } },
+      { trainNumber: { $regex: escapedSearch, $options: "i" } },
+      { origin: { $regex: escapedSearch, $options: "i" } },
+      { destination: { $regex: escapedSearch, $options: "i" } },
+    ];
+  }
+
+  return trainCollection.find(filter).sort({ createdAt: -1 }).toArray();
+};
+
+const deleteTrain = async (trainId: string) => {
+  if (!ObjectId.isValid(trainId)) {
+    return { success: false, message: "Invalid train ID." };
+  }
+
+  const trainObjectId = new ObjectId(trainId);
+
+  const existingTrain = await trainCollection.findOne({
+    _id: trainObjectId,
+  });
+
+  if (!existingTrain) {
+    return { success: false, message: "Train not found." };
+  }
+
+  const existingSchedule = await scheduleCollection.findOne({
+    trainId: trainObjectId,
+  });
+
+  if (existingSchedule) {
+    return {
+      success: false,
+      message: "Cannot delete this train because it has existing schedules.",
+    };
+  }
+
+  await trainCollection.deleteOne({ _id: trainObjectId });
+
+  return {
+    success: true,
+    message: "Train deleted successfully.",
+  };
+};
+
+const assignTrainToOperator = async (trainId: string, operatorId: string) => {
+  if (!ObjectId.isValid(trainId) || !ObjectId.isValid(operatorId)) {
+    return { success: false, message: "Invalid train or operator ID." };
+  }
+
+  const trainObjectId = new ObjectId(trainId);
+  const operatorObjectId = new ObjectId(operatorId);
+
+  const [train, operator] = await Promise.all([
+    trainCollection.findOne({ _id: trainObjectId }),
+    userCollection.findOne({ _id: operatorObjectId }),
+  ]);
+
+  if (!train) {
+    return { success: false, message: "Train not found." };
+  }
+
+  if (!operator || operator.role !== "operator") {
+    return { success: false, message: "Operator not found." };
+  }
+
+  await trainCollection.updateOne(
+    { _id: trainObjectId },
+    {
+      $set: {
+        createdBy: operatorObjectId.toString(),
+        operatorEmail: operator.email,
+        updatedAt: new Date().toISOString(),
+      },
+    },
+  );
+
+  await scheduleCollection.updateMany(
+    { trainId: trainObjectId },
+    {
+      $set: {
+        createdBy: operatorObjectId.toString(),
+        operatorEmail: operator.email,
+        updatedAt: new Date().toISOString(),
+      },
+    },
+  );
+
+  return {
+    success: true,
+    message: "Train assigned to operator successfully.",
+  };
+};
+
+const getTrainAvailability = async (trainId: string) => {
+  if (!ObjectId.isValid(trainId)) {
+    return null;
+  }
+
+  const trainObjectId = new ObjectId(trainId);
+
+  const train = await trainCollection.findOne({
+    _id: trainObjectId,
+  });
+
+  if (!train) {
+    return null;
+  }
+
+  const schedules = await scheduleCollection
+    .find({ trainId: trainObjectId })
+    .sort({ journeyDate: 1 })
+    .toArray();
+
+  const availability = schedules.map((schedule) => ({
+    scheduleId: schedule._id,
+    journeyDate: schedule.journeyDate,
+    departureTime: schedule.departureTime,
+    arrivalTime: schedule.arrivalTime,
+    origin: schedule.origin,
+    destination: schedule.destination,
+    classes: schedule.classes.map((item) => ({
+      name: item.name,
+      capacity: item.capacity,
+      bookedCount: item.bookedCount,
+      availableSeats: Math.max(0, item.capacity - item.bookedCount),
+    })),
+  }));
+
+  return {
+    train,
+    totalSchedules: schedules.length,
+    schedules: availability,
+  };
+};
+
+
+
 export default {
   getAdminOverview,
   getAllUsers,
   updateUserRole,
+  getAllTrains,
+  deleteTrain,
+  assignTrainToOperator,
+  getTrainAvailability,
 };
