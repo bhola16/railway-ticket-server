@@ -216,16 +216,24 @@ const initiatePayment = async (input: InitiatePaymentInput) => {
   }
 };
 
+
 const validateSuccessfulTransaction = async (
   callbackData: Record<string, unknown>,
 ) => {
   const valId = callbackData.val_id;
   const transactionId = callbackData.tran_id;
 
-  if (typeof valId !== "string" || typeof transactionId !== "string") {
+  // 1. Validate callback data.
+  if (
+    typeof valId !== "string" ||
+    !valId.trim() ||
+    typeof transactionId !== "string" ||
+    !transactionId.trim()
+  ) {
     throw new Error("Invalid SSLCOMMERZ callback data.");
   }
 
+  // 2. Find the payment.
   const payment = await paymentsCollection.findOne({
     transactionId,
     provider: "SSLCOMMERZ",
@@ -235,14 +243,7 @@ const validateSuccessfulTransaction = async (
     throw new Error("Payment transaction not found.");
   }
 
-  // Idempotency: an already verified payment must not be processed again.
-  if (payment.status === "SUCCEEDED") {
-    return {
-      status: "SUCCEEDED" as const,
-      bookingId: payment.bookingId.toString(),
-    };
-  }
-
+  // 3. Verify the transaction directly with SSLCOMMERZ.
   const validation = (await getSSLClient().validate({
     val_id: valId,
   })) as SSLValidationResponse;
@@ -259,62 +260,52 @@ const validateSuccessfulTransaction = async (
     throw new Error("Payment currency verification failed.");
   }
 
-  const validatedAmountMinor = Math.round(Number(validation.amount) * 100);
-
-  const expectedAmountMinor = Number(payment.amount.amountMinor);
-
-  if (
-    !Number.isSafeInteger(expectedAmountMinor) ||
-    !Number.isFinite(validatedAmountMinor) ||
-    validatedAmountMinor !== expectedAmountMinor
-  ) {
-    throw new Error("Payment amount verification failed.");
+  // 4. Idempotency: return success for an already completed payment.
+  if (payment.status === "SUCCEEDED") {
+    return {
+      status: "SUCCEEDED" as const,
+      bookingId: payment.bookingId.toString(),
+    };
   }
 
-  // Risky transactions must be reviewed manually.
-  if (validation.risk_level === "1") {
-    await paymentsCollection.updateOne(
-      { _id: payment._id, status: "PENDING" },
-      {
-        $set: {
-          status: "REVIEW_REQUIRED",
-          validationId: valId,
-          bankTransactionId: validation.bank_tran_id,
-          cardType: validation.card_type,
-          updatedAt: new Date().toISOString(),
-        },
-      },
-    );
-
+  // Do not process payments that are no longer pending.
+  if (payment.status !== "PENDING") {
     return {
       status: "REVIEW_REQUIRED" as const,
       bookingId: payment.bookingId.toString(),
     };
   }
 
+  // 5. Validate the payment amount.
+  const amountString = validation.amount;
+
+  if (
+    typeof amountString !== "string" ||
+    !/^\d+(\.\d{1,2})?$/.test(amountString)
+  ) {
+    throw new Error("Invalid payment amount.");
+  }
+
+  const [whole, fraction = ""] = amountString.split(".");
+
+  const validatedAmountMinor =
+    Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+
+  const expectedAmountMinor = Number(payment.amount.amountMinor);
+
+  if (
+    !Number.isSafeInteger(validatedAmountMinor) ||
+    !Number.isSafeInteger(expectedAmountMinor) ||
+    validatedAmountMinor !== expectedAmountMinor
+  ) {
+    throw new Error("Payment amount verification failed.");
+  }
+
   const now = new Date();
   const nowString = now.toISOString();
 
-  const booking = await bookingCollection.findOne({
-    _id: payment.bookingId,
-  });
-
-  if (!booking) {
-    throw new Error("Associated booking not found.");
-  }
-
-  if (booking.bookingStatus === "CONFIRMED") {
-    throw new Error(
-      "This booking is already confirmed. Please contact support to review this payment.",
-    );
-  }
-
-  // Do not confirm a booking after its reservation has expired.
-  if (
-    booking.bookingStatus !== "PENDING_PAYMENT" ||
-    booking.paymentStatus !== "PENDING" ||
-    booking.expiresAt.getTime() <= now.getTime()
-  ) {
+  // Helper to mark a verified payment for manual review.
+  const markForReview = async () => {
     await paymentsCollection.updateOne(
       { _id: payment._id, status: "PENDING" },
       {
@@ -332,9 +323,32 @@ const validateSuccessfulTransaction = async (
       status: "REVIEW_REQUIRED" as const,
       bookingId: payment.bookingId.toString(),
     };
+  };
+
+  // 6. Risky transactions require manual review.
+  if (validation.risk_level === "1") {
+    return markForReview();
   }
 
-  // Only one successful transaction can confirm a pending booking.
+  // 7. Find the associated booking.
+  const booking = await bookingCollection.findOne({
+    _id: payment.bookingId,
+  });
+
+  if (!booking) {
+    throw new Error("Associated booking not found.");
+  }
+
+  // 8. Do not confirm expired or already processed bookings.
+  if (
+    booking.bookingStatus !== "PENDING_PAYMENT" ||
+    booking.paymentStatus !== "PENDING" ||
+    booking.expiresAt.getTime() <= now.getTime()
+  ) {
+    return markForReview();
+  }
+
+  // 9. Confirm the booking only if it is still pending.
   const bookingUpdate = await bookingCollection.updateOne(
     {
       _id: payment.bookingId,
@@ -352,25 +366,15 @@ const validateSuccessfulTransaction = async (
   );
 
   if (bookingUpdate.modifiedCount !== 1) {
-    await paymentsCollection.updateOne(
-      { _id: payment._id, status: "PENDING" },
-      {
-        $set: {
-          status: "REVIEW_REQUIRED",
-          validationId: valId,
-          updatedAt: nowString,
-        },
-      },
-    );
-
-    return {
-      status: "REVIEW_REQUIRED" as const,
-      bookingId: payment.bookingId.toString(),
-    };
+    return markForReview();
   }
 
-  await paymentsCollection.updateOne(
-    { _id: payment._id, status: "PENDING" },
+  // 10. Mark the payment as successful.
+  const paymentUpdate = await paymentsCollection.updateOne(
+    {
+      _id: payment._id,
+      status: "PENDING",
+    },
     {
       $set: {
         status: "SUCCEEDED",
@@ -382,11 +386,16 @@ const validateSuccessfulTransaction = async (
     },
   );
 
+  if (paymentUpdate.modifiedCount !== 1) {
+    throw new Error("Failed to update payment status.");
+  }
+
   return {
     status: "SUCCEEDED" as const,
     bookingId: payment.bookingId.toString(),
   };
 };
+
 
 const handleSuccessfulCallback = async (data: Record<string, unknown>) =>
   validateSuccessfulTransaction(data);

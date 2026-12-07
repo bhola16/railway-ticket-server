@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import SSLCommerzPayment from "sslcommerz-lts";
 import paymentService from "./payment.service.ts";
 
 const initiatePayment = async (req: Request, res: Response) => {
@@ -29,40 +30,49 @@ const initiatePayment = async (req: Request, res: Response) => {
   }
 };
 
+const getSSLCz = () => {
+  const sslcz = new SSLCommerzPayment(
+    process.env.SSLCOMMERZ_STORE_ID as string,
+    process.env.SSLCOMMERZ_STORE_PASSWORD as string,
+    process.env.SSLCOMMERZ_STORE_IS_LIVE === "true" ? true : false,
+  );
+  return sslcz;
+};
+
+
 const handleSuccess = async (req: Request, res: Response) => {
+  const frontendUrl = (
+    process.env.FRONTEND_URL || "http://localhost:3000"
+  ).replace(/\/$/, "");
+
   try {
     const callbackData = {
       ...req.query,
       ...req.body,
     };
 
-    // console.log("SSLCOMMERZ Success Callback:", callbackData);
+    console.log("SSLCOMMERZ Success Callback:", callbackData);
 
     const result = await paymentService.handleSuccessfulCallback(
       callbackData as Record<string, unknown>,
     );
 
-    const frontendUrl = (
-      process.env.FRONTEND_URL || "http://localhost:3000"
-    ).replace(/\/$/, "");
+    const status = result.status.toLowerCase();
 
-    res.redirect(
+    return res.redirect(
       303,
-      `${frontendUrl}/payment/result?status=${result.status.toLowerCase()}&bookingId=${result.bookingId}`,
+      `${frontendUrl}/payment/result?status=${encodeURIComponent(status)}&bookingId=${encodeURIComponent(result.bookingId)}`,
     );
   } catch (error) {
     console.error("SSLCOMMERZ verification error:", error);
 
-    const frontendUrl = (
-      process.env.FRONTEND_URL || "http://localhost:3000"
-    ).replace(/\/$/, "");
-
-    res.redirect(
+    return res.redirect(
       303,
       `${frontendUrl}/payment/result?status=verification_failed`,
     );
   }
 };
+
 
 const handleIpn = async (req: Request, res: Response) => {
   try {
