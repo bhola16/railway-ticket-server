@@ -52,3 +52,33 @@ adminRouter.get(
   requireAdmin,
   adminController.getTrainAvailability,
 );
+
+
+
+adminRouter.get(
+  "/schedules",
+  requireAuth,
+  requireAdmin,
+  adminController.getAllSchedules,
+);
+
+adminRouter.delete(
+  "/schedules/:scheduleId",
+  requireAuth,
+  requireAdmin,
+  adminController.deleteSchedule,
+);
+
+adminRouter.get(
+  "/schedules/:scheduleId/availability",
+  requireAuth,
+  requireAdmin,
+  adminController.getScheduleAvailability,
+);
+
+adminRouter.get(
+  "/schedules/:scheduleId/bookings",
+  requireAuth,
+  requireAdmin,
+  adminController.getScheduleBookings,
+);

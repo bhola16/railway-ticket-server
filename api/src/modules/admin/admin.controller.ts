@@ -218,6 +218,131 @@ const getTrainAvailability = async (
   }
 };
 
+
+const getAllSchedules = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const search = String(req.query.search ?? "");
+    const journeyDate = String(req.query.journeyDate ?? "");
+    const origin = String(req.query.origin ?? "");
+    const destination = String(req.query.destination ?? "");
+
+    const schedules = await adminService.getAllSchedules(
+      search,
+      journeyDate,
+      origin,
+      destination,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: schedules,
+      message: "Schedules retrieved successfully.",
+    });
+  } catch (error) {
+    console.error("Get all schedules error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve schedules.",
+    });
+  }
+};
+
+const deleteSchedule = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const scheduleId = Array.isArray(req.params.scheduleId)
+      ? req.params.scheduleId[0]
+      : req.params.scheduleId;
+
+    const result = await adminService.deleteSchedule(scheduleId);
+
+    if (!result.success) {
+      const statusCode = result.message === "Schedule not found." ? 404 : 400;
+
+      res.status(statusCode).json(result);
+      return;
+    }
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error("Delete schedule error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete schedule.",
+    });
+  }
+};
+
+const getScheduleAvailability = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const scheduleId = Array.isArray(req.params.scheduleId)
+      ? req.params.scheduleId[0]
+      : req.params.scheduleId;
+
+    const availability = await adminService.getScheduleAvailability(scheduleId);
+
+    if (!availability) {
+      res.status(404).json({
+        success: false,
+        message: "Schedule not found.",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: availability,
+      message: "Schedule availability retrieved successfully.",
+    });
+  } catch (error) {
+    console.error("Get schedule availability error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve schedule availability.",
+    });
+  }
+};
+
+const getScheduleBookings = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const scheduleId = Array.isArray(req.params.scheduleId)
+      ? req.params.scheduleId[0]
+      : req.params.scheduleId;
+
+    const result = await adminService.getScheduleBookings(scheduleId);
+
+    if (!result) {
+      res.status(404).json({
+        success: false,
+        message: "Schedule not found.",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      message: "Schedule bookings retrieved successfully.",
+    });
+  } catch (error) {
+    console.error("Get schedule bookings error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to retrieve schedule bookings.",
+    });
+  }
+};
+
+
 export default {
   getAdminOverview,
   getAllUsers,
@@ -226,4 +351,9 @@ export default {
   deleteTrain,
   assignTrainToOperator,
   getTrainAvailability,
+
+  getAllSchedules,
+  deleteSchedule,
+  getScheduleAvailability,
+  getScheduleBookings,
 };

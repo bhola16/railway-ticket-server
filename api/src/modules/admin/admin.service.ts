@@ -310,12 +310,14 @@ const getTrainAvailability = async (trainId: string) => {
     arrivalTime: schedule.arrivalTime,
     origin: schedule.origin,
     destination: schedule.destination,
-    classes: schedule.classes.map((item) => ({
-      name: item.name,
-      capacity: item.capacity,
-      bookedCount: item.bookedCount,
-      availableSeats: Math.max(0, item.capacity - item.bookedCount),
-    })),
+    classes: schedule.classes.map(
+      (item: { name: string; capacity: number; bookedCount: number }) => ({
+        name: item.name,
+        capacity: item.capacity,
+        bookedCount: item.bookedCount,
+        availableSeats: Math.max(0, item.capacity - item.bookedCount),
+      }),
+    ),
   }));
 
   return {
@@ -325,7 +327,174 @@ const getTrainAvailability = async (trainId: string) => {
   };
 };
 
+const getAllSchedules = async (
+  search = "",
+  journeyDate = "",
+  origin = "",
+  destination = "",
+) => {
+  const filter: Record<string, unknown> = {};
 
+  if (search.trim()) {
+    const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    filter.$or = [
+      { trainName: { $regex: escapedSearch, $options: "i" } },
+      { trainNumber: { $regex: escapedSearch, $options: "i" } },
+      { origin: { $regex: escapedSearch, $options: "i" } },
+      { destination: { $regex: escapedSearch, $options: "i" } },
+      { operatorEmail: { $regex: escapedSearch, $options: "i" } },
+    ];
+  }
+
+  if (journeyDate.trim()) {
+    filter.journeyDate = journeyDate.trim();
+  }
+
+  if (origin.trim()) {
+    filter.origin = {
+      $regex: origin.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
+  }
+
+  if (destination.trim()) {
+    filter.destination = {
+      $regex: destination.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
+  }
+
+  return scheduleCollection
+    .find(filter)
+    .sort({ journeyDate: 1, departureTime: 1 })
+    .toArray();
+};
+
+const deleteSchedule = async (scheduleId: string) => {
+  if (!ObjectId.isValid(scheduleId)) {
+    return { success: false, message: "Invalid schedule ID." };
+  }
+
+  const scheduleObjectId = new ObjectId(scheduleId);
+
+  const schedule = await scheduleCollection.findOne({
+    _id: scheduleObjectId,
+  });
+
+  if (!schedule) {
+    return { success: false, message: "Schedule not found." };
+  }
+
+  const [existingBookings, hasBookedSeats] = await Promise.all([
+    bookingCollection.countDocuments({
+      scheduleId: scheduleObjectId,
+    }),
+    Promise.resolve(
+      schedule.classes.some(
+        (item: { bookedCount: number }) => item.bookedCount > 0,
+      ),
+    ),
+  ]);
+
+  if (existingBookings > 0 || hasBookedSeats) {
+    return {
+      success: false,
+      message:
+        "Cannot delete this schedule because it has existing bookings or booked seats.",
+    };
+  }
+
+  await scheduleCollection.deleteOne({
+    _id: scheduleObjectId,
+  });
+
+  return {
+    success: true,
+    message: "Schedule deleted successfully.",
+  };
+};
+
+const getScheduleAvailability = async (scheduleId: string) => {
+  if (!ObjectId.isValid(scheduleId)) {
+    return null;
+  }
+
+  const scheduleObjectId = new ObjectId(scheduleId);
+
+  const schedule = await scheduleCollection.findOne({
+    _id: scheduleObjectId,
+  });
+
+  if (!schedule) {
+    return null;
+  }
+
+  const classes: {
+    name: string;
+    capacity: number;
+    bookedCount: number;
+    availableSeats: number;
+  }[] = schedule.classes.map(
+    (item: { name: string; capacity: number; bookedCount: number }) => ({
+      name: item.name,
+      capacity: item.capacity,
+      bookedCount: item.bookedCount,
+      availableSeats: Math.max(0, item.capacity - item.bookedCount),
+    }),
+  );
+
+  return {
+    scheduleId: schedule._id,
+    trainName: schedule.trainName,
+    trainNumber: schedule.trainNumber,
+    origin: schedule.origin,
+    destination: schedule.destination,
+    journeyDate: schedule.journeyDate,
+    departureTime: schedule.departureTime,
+    arrivalTime: schedule.arrivalTime,
+    classes,
+    totalCapacity: classes.reduce(
+      (total: number, item) => total + item.capacity,
+      0,
+    ),
+    totalBookedSeats: classes.reduce(
+      (total: number, item) => total + item.bookedCount,
+      0,
+    ),
+    totalAvailableSeats: classes.reduce(
+      (total: number, item) => total + item.availableSeats,
+      0,
+    ),
+  };
+};
+
+const getScheduleBookings = async (scheduleId: string) => {
+  if (!ObjectId.isValid(scheduleId)) {
+    return null;
+  }
+
+  const scheduleObjectId = new ObjectId(scheduleId);
+
+  const schedule = await scheduleCollection.findOne({
+    _id: scheduleObjectId,
+  });
+
+  if (!schedule) {
+    return null;
+  }
+
+  const bookings = await bookingCollection
+    .find({ scheduleId: scheduleObjectId })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return {
+    schedule,
+    totalBookings: bookings.length,
+    bookings,
+  };
+};
 
 export default {
   getAdminOverview,
@@ -335,4 +504,10 @@ export default {
   deleteTrain,
   assignTrainToOperator,
   getTrainAvailability,
+
+  // Schedule Management
+  getAllSchedules,
+  deleteSchedule,
+  getScheduleAvailability,
+  getScheduleBookings,
 };

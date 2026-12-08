@@ -1,7 +1,7 @@
 import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
-import router from "./routes/index.ts";
 import errorHandler from "./middleware/error.middleware.ts";
+import router from "./routes/index.ts";
 
 const app: Express = express();
 
