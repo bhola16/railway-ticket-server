@@ -1,5 +1,3 @@
-import { Footer } from "@/components/shared/footer"
-
 import {
   DashboardSidebarHeader,
   DashboardSidebarTrigger,
@@ -26,6 +24,7 @@ import {
   CalendarDays,
   CreditCard,
   LayoutDashboard,
+  MessageCircle,
   Ticket,
   Train,
   UserRound,
@@ -71,6 +70,11 @@ export default async function DashboardLayout({
           ? "/dashboard/operator"
           : "/dashboard/admin",
       icon: LayoutDashboard,
+    },
+    {
+      title: "AI Chat",
+      href: "/dashboard/chat",
+      icon: MessageCircle,
     },
   ]
 
@@ -222,8 +226,6 @@ export default async function DashboardLayout({
         <main className="min-h-[calc(100vh-1rem)] min-w-0 bg-background p-2 sm:p-4">
           {children}
         </main>
-
-        <Footer />
       </SidebarInset>
     </SidebarProvider>
   )

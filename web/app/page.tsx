@@ -1,3 +1,4 @@
+import { Footer } from "@/components/shared/footer"
 import { HeroSection } from "@/components/shared/hero"
 import KamalapurPage from "@/components/shared/KamlapurPage"
 import PaymentAndHelpPage from "@/components/shared/PaymentAndHelpPage"
@@ -9,7 +10,8 @@ export default function Page() {
       <HeroSection />
       <PopularRoutes />
       <KamalapurPage />
-      <PaymentAndHelpPage/>
+      <PaymentAndHelpPage />
+      <Footer />
     </main>
   )
 }
