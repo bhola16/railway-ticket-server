@@ -1,6 +1,6 @@
-import "dotenv/config";
-import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { betterAuth } from "better-auth";
+import "dotenv/config";
 import { db } from "./db.ts";
 
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -19,6 +19,8 @@ export const auth = betterAuth({
 
   secret,
   baseURL,
+  
+  trustedOrigins: [process.env.FRONTEND_URL!],
 
   emailAndPassword: {
     enabled: true,

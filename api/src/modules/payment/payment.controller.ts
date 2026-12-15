@@ -1,3 +1,5 @@
+/// <reference path="../../types/sslcommerz-lts.d.ts" />
+
 import type { Request, Response } from "express";
 import SSLCommerzPayment from "sslcommerz-lts";
 import paymentService from "./payment.service.ts";

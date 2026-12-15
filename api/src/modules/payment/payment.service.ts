@@ -1,3 +1,5 @@
+/// <reference path="../../types/sslcommerz-lts.d.ts" />
+
 import { Long, ObjectId } from "mongodb";
 import { randomUUID } from "node:crypto";
 import SSLCommerzPayment from "sslcommerz-lts";
@@ -216,7 +218,6 @@ const initiatePayment = async (input: InitiatePaymentInput) => {
   }
 };
 
-
 const validateSuccessfulTransaction = async (
   callbackData: Record<string, unknown>,
 ) => {
@@ -395,7 +396,6 @@ const validateSuccessfulTransaction = async (
     bookingId: payment.bookingId.toString(),
   };
 };
-
 
 const handleSuccessfulCallback = async (data: Record<string, unknown>) =>
   validateSuccessfulTransaction(data);
