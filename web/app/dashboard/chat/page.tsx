@@ -95,7 +95,7 @@ export default function ChatPage() {
   return (
     <div className="flex h-[calc(100dvh-4rem)] min-h-0 flex-col overflow-hidden">
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between border-b bg-background px-4 py-3 sm:px-6">
+      <header className="flex shrink-0 items-center justify-between border-b bg-background px-4 sm:px-6">
         <div>
           <h1 className="text-xl font-semibold">AI Assistant</h1>
           <p className="text-sm text-muted-foreground">
@@ -206,7 +206,7 @@ export default function ChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask Railbondhu AI..."
-              disabled={loading}
+              // disabled={loading}
               className="h-12 min-w-0 flex-1 rounded-xl border bg-background px-4 text-sm outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
             />
 
