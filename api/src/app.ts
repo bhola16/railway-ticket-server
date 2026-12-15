@@ -5,14 +5,16 @@ import router from "./routes/index.ts";
 
 const app: Express = express();
 
-const origin = process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const origin = process.env.FRONTEND_URL || "http://localhost:3000";
 
 app.use(
   cors({
-    origin: origin,
+    origin,
     credentials: true,
   }),
 );
+
+
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
